@@ -1,4 +1,4 @@
-import { getAudioContext, registerSound } from 'superdough';
+import { getAudioContext, onceEnded, registerSound } from 'superdough';
 
 function makeAcidSaturationCurve(drive = 3.2, samples = 256): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(new ArrayBuffer(samples * 4));
@@ -96,14 +96,14 @@ export function registerBuiltinDspSynths(): void {
       filter2.connect(shaper);
       shaper.connect(env);
 
-      osc.onended = () => {
+      onceEnded(osc, () => {
         osc.disconnect();
         filter1.disconnect();
         filter2.disconnect();
         shaper.disconnect();
         env.disconnect();
         onended();
-      };
+      });
 
       osc.start(time);
       osc.stop(end + 0.015);

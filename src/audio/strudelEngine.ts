@@ -5,11 +5,12 @@ import * as strudelWebaudio from '@strudel/webaudio';
 import { evalScope, ref, repl, type StrudelRepl } from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
 import { webaudioOutput } from '@strudel/webaudio';
-import { getAudioContext, initAudio, registerSynthSounds } from 'superdough';
+import { getAudioContext, getSuperdoughAudioController, initAudio, registerSynthSounds } from 'superdough';
 import { appStore } from '../state/appStore.ts';
 import { controlBus, DEFAULT_KNOBS } from '../state/controlBus.ts';
 import { injectOrbitsIntoCode, parseStems, type ParsedStem } from '../editor/stemParser.ts';
 import { orbitMixer } from './orbitMixer.ts';
+import { dspTelemetry } from './dspTelemetry.ts';
 import { ensureCoreOfflineSamplePack, CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
 import { mountDexieBankToSuperdough } from './sampleBridge.ts';
 import { registerBuiltinDspSynths } from './builtinSynths.ts';
@@ -70,6 +71,7 @@ export class StrudelAudioEngine {
     await mountDexieBankToSuperdough(CORE_OFFLINE_BANK_ID);
 
     orbitMixer.ensureMasterTap();
+    await dspTelemetry.attach(ac, getSuperdoughAudioController().output.destinationGain);
 
     // Use `repl()` directly instead of `webaudioRepl()` to avoid an upstream bug in
     // `@strudel/webaudio@1.4.0` + `superdough@1.4.0` where `setAudioContext(getAudioContext())`

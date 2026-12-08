@@ -132,6 +132,7 @@ declare module 'superdough' {
   ): void;
   export function samples(sampleMap: string | Record<string, unknown>, baseUrl?: string, options?: Record<string, unknown>): Promise<void>;
   export function getSound(s: string): unknown;
+  export function onceEnded(node: AudioScheduledSourceNode, callback: () => void): void;
   export const soundMap: {
     get(): Record<string, unknown>;
     set(val: Record<string, unknown>): void;

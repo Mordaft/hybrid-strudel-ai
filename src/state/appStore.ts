@@ -13,6 +13,8 @@ export interface StemMeta {
   gain: number;
   lineStart: number;
   lineEnd: number;
+  stmtStart: number;
+  stmtEnd: number;
 }
 
 export interface AiEndpointConfig {

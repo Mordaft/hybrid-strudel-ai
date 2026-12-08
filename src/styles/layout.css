@@ -58,7 +58,7 @@
     min-block-size: 100dvh;
     overflow: visible;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(20rem, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(18rem, auto) auto;
     grid-template-areas:
       "transport"
       "tft"
@@ -66,6 +66,15 @@
       "console"
       "vnav";
     padding-block-end: 3.5rem;
+  }
+
+  .zone-console {
+    min-block-size: 18rem;
+  }
+
+  .zone-console [data-cm-host] {
+    min-block-size: 14rem;
+    max-block-size: 24rem;
   }
 
   .zone-vnav {

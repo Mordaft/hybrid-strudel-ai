@@ -83,6 +83,8 @@ export function parseStems(code: string, previous: readonly StemMeta[] = []): Pa
       gain: prev?.gain ?? 0.85,
       lineStart: stmt.loc?.start.line ?? 1,
       lineEnd: stmt.loc?.end.line ?? 1,
+      stmtStart: stmt.start,
+      stmtEnd: stmt.end,
       exprStart: expr.start,
       exprEnd: expr.end,
       hasExplicitOrbit: methods.has('orbit'),
@@ -110,4 +112,29 @@ export function injectOrbitsIntoCode(code: string, stems: readonly ParsedStem[])
       transformed.slice(stem.exprEnd);
   }
   return transformed;
+}
+
+/**
+ * Returns the stem containing the cursor character offset, or the closest stem if on whitespace.
+ */
+export function findStemAtOffset(stems: readonly StemMeta[], offset: number): StemMeta | null {
+  if (!stems.length) return null;
+
+  for (const stem of stems) {
+    if (offset >= stem.stmtStart && offset <= stem.stmtEnd) {
+      return stem;
+    }
+  }
+
+  let nearest: StemMeta = stems[0];
+  let bestDist = Infinity;
+  for (const stem of stems) {
+    const dist =
+      offset < stem.stmtStart ? stem.stmtStart - offset : offset > stem.stmtEnd ? offset - stem.stmtEnd : 0;
+    if (dist < bestDist) {
+      bestDist = dist;
+      nearest = stem;
+    }
+  }
+  return nearest;
 }

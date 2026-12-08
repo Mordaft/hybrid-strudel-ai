@@ -1,4 +1,4 @@
-import { getAudioContext, registerSound } from 'superdough';
+import { getAudioContext, onceEnded, registerSound } from 'superdough';
 import { db } from '../storage/db.ts';
 import { audioBufferCache, CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
 
@@ -57,11 +57,11 @@ export async function mountDexieBankToSuperdough(bankId: string): Promise<string
       env.gain.linearRampToValueAtTime(0.0001, time + duration + 0.01);
 
       source.connect(env);
-      source.onended = () => {
+      onceEnded(source, () => {
         source.disconnect();
         env.disconnect();
         onended();
-      };
+      });
 
       source.start(time);
       source.stop(time + duration + 0.02);
