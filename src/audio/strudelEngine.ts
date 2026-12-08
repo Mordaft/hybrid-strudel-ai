@@ -2,9 +2,9 @@ import * as strudelCore from '@strudel/core';
 import * as strudelMini from '@strudel/mini';
 import * as strudelTonal from '@strudel/tonal';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { evalScope, ref, type StrudelRepl } from '@strudel/core';
+import { evalScope, ref, repl, type StrudelRepl } from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
-import { webaudioRepl } from '@strudel/webaudio';
+import { webaudioOutput } from '@strudel/webaudio';
 import { getAudioContext, initAudio, registerSynthSounds } from 'superdough';
 import { appStore } from '../state/appStore.ts';
 import { controlBus, DEFAULT_KNOBS } from '../state/controlBus.ts';
@@ -71,7 +71,12 @@ export class StrudelAudioEngine {
 
     orbitMixer.ensureMasterTap();
 
-    this.replInstance = webaudioRepl({
+    // Use `repl()` directly instead of `webaudioRepl()` to avoid an upstream bug in
+    // `@strudel/webaudio@1.4.0` + `superdough@1.4.0` where `setAudioContext(getAudioContext())`
+    // closes its own active AudioContext without checking identity.
+    this.replInstance = repl({
+      getTime: () => getAudioContext().currentTime,
+      onSchedule: webaudioOutput,
       transpiler,
       onEvalError: (err: Error) => {
         appStore.evalError.set(err?.message ?? String(err));

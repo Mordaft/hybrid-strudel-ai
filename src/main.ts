@@ -54,8 +54,8 @@ function bootstrap(): void {
         </div>
 
         <div class="hw-bezel rounded px-2.5 py-1 flex items-center gap-2 font-mono text-xs">
-          <label class="flex items-center gap-1">
-            <input data-bpm type="number" min="40" max="240" step="1" value="128" class="w-14 bg-transparent text-right text-cyan-200 font-bold focus:outline-none" aria-label="BPM" />
+          <label for="transport-bpm" class="flex items-center gap-1">
+            <input id="transport-bpm" name="bpm" data-bpm type="number" min="40" max="240" step="1" value="128" class="w-14 bg-transparent text-right text-cyan-200 font-bold tabular-nums focus:outline-none" aria-label="BPM" />
             <span class="text-[10px] text-slate-400">BPM</span>
           </label>
           <button type="button" data-tap class="hw-btn px-1.5 py-0.5 rounded text-[10px] text-amber-300">TAP</button>
@@ -82,9 +82,9 @@ function bootstrap(): void {
 
     <!-- ZONE 2: VIRTUAL TFT DISPLAY (Phase 0 Scope + FFT + 16-Step Sync) -->
     <section class="zone-tft hw-panel rounded-lg p-2.5 flex flex-col gap-2">
-      <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-slate-400">
-        <span>TFT DISPLAY // CARTRIDGE: <strong class="text-cyan-300">builtin:tft-groovebox (Phase 0)</strong></span>
-        <span data-active-stem-badge class="text-amber-300">FOCUS: $BASS</span>
+      <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-widest text-slate-400 min-w-0">
+        <span class="truncate min-w-0">TFT // <strong class="text-cyan-300">builtin:tft-groovebox</strong></span>
+        <span data-active-stem-badge class="text-amber-300 shrink-0">FOCUS: $BASS</span>
       </div>
       <div class="hw-bezel rounded-md p-2 flex-1 min-h-0 flex flex-col gap-2">
         <canvas data-tft-canvas class="w-full flex-1 min-h-[7rem] rounded"></canvas>
@@ -130,6 +130,8 @@ function bootstrap(): void {
       <div class="flex-1 min-h-0 flex gap-2">
         <div data-stem-gutter class="w-24 shrink-0 hw-bezel rounded p-1.5 flex flex-col gap-1.5 overflow-y-auto hw-scroll"></div>
         <textarea
+          id="strudel-code-editor"
+          name="strudel-code"
           data-code-editor
           spellcheck="false"
           aria-label="Editor de código Strudel"
@@ -141,6 +143,8 @@ function bootstrap(): void {
         <div class="hw-bezel flex-1 rounded flex items-center gap-2 px-2.5 py-1.5 border-cyan-500/30">
           <span class="font-mono text-cyan-400 text-xs select-none">&gt;&gt;&gt;</span>
           <input
+            id="ai-prompt-input"
+            name="ai-prompt"
             data-ai-prompt
             type="text"
             class="bg-transparent flex-1 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
@@ -273,6 +277,13 @@ function bootstrap(): void {
 
   appStore.aiConfig.subscribe((cfg) => {
     aiPill.textContent = cfg.statusMessage;
+    const isFallback = cfg.statusMessage.includes('FALLBACK');
+    const isError = cfg.status === 'error';
+    aiPill.className = isError
+      ? 'px-2 py-1 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 truncate max-w-[16rem]'
+      : isFallback
+        ? 'px-2 py-1 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 truncate max-w-[16rem]'
+        : 'px-2 py-1 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[16rem]';
   }, true);
 
   // --- Build 16-Step LED Strip ---
@@ -294,17 +305,19 @@ function bootstrap(): void {
     card.className = 'hw-bezel rounded p-2 flex flex-col justify-between gap-1';
 
     const top = document.createElement('div');
-    top.className = 'flex items-center justify-between font-mono text-[10px]';
+    top.className = 'flex items-center justify-between gap-1.5 font-mono text-[10px] min-w-0';
     const nameSpan = document.createElement('span');
-    nameSpan.className = desc.accent === 'amber' ? 'text-amber-300 font-semibold' : 'text-cyan-300 font-semibold';
-    nameSpan.textContent = `${desc.id.toUpperCase()} · ${desc.label}`;
+    nameSpan.className = desc.accent === 'amber' ? 'text-amber-300 font-semibold truncate' : 'text-cyan-300 font-semibold truncate';
+    nameSpan.textContent = `${desc.id.toUpperCase()}·${desc.label}`;
     const valSpan = document.createElement('span');
-    valSpan.className = 'text-slate-300';
+    valSpan.className = 'text-slate-300 shrink-0 tabular-nums';
     valSpan.textContent = formatKnobValue(controlBus.getScaled(desc.id), desc.unit);
     top.append(nameSpan, valSpan);
 
     const slider = document.createElement('input');
     slider.type = 'range';
+    slider.id = `macro-${desc.id}`;
+    slider.name = `macro-${desc.id}`;
     slider.className = 'hw-slider';
     slider.min = '0';
     slider.max = '1000';
@@ -369,6 +382,8 @@ function bootstrap(): void {
       // Gain fader (0ms direct GainNode)
       const fader = document.createElement('input');
       fader.type = 'range';
+      fader.id = `orbit-gain-${stem.orbit}`;
+      fader.name = `orbit-gain-${stem.orbit}`;
       fader.className = 'hw-slider';
       fader.min = '0';
       fader.max = '120';
@@ -465,6 +480,7 @@ function bootstrap(): void {
 
     try {
       let result;
+      let usedFallback = false;
       if (cfg.mode === 'algo-only' || !cfg.baseUrl.trim()) {
         result = generateAlgorithmicBlock(ctx);
       } else {
@@ -478,6 +494,7 @@ function bootstrap(): void {
           // Graceful fallback to deterministic local mutator while surfacing actionable CORS/API note
           const diag = diagnoseConnectionError(cfg.baseUrl, err);
           result = generateAlgorithmicBlock(ctx);
+          usedFallback = true;
           aiNoteEl.textContent = `Fallback local usado (${result.explanation}) — Endpoint: ${diag.split('\n')[0]}`;
         }
       }
@@ -491,14 +508,18 @@ function bootstrap(): void {
 
       if (result.provider === 'openai-compat') {
         aiNoteEl.textContent = `${result.explanation}${result.repaired ? ' (auto-reparado AST)' : ''}`;
-      } else if (!aiNoteEl.textContent.startsWith('Fallback local')) {
+      } else if (!usedFallback) {
         aiNoteEl.textContent = result.explanation;
       }
 
       appStore.aiConfig.update((prev) => ({
         ...prev,
         status: 'ready',
-        statusMessage: prev.mode === 'algo-only' ? 'ALGO LOCAL (0 MB)' : `API READY // ${prev.model.toUpperCase()}`,
+        statusMessage: usedFallback
+          ? 'FALLBACK // ALGO LOCAL'
+          : prev.mode === 'algo-only'
+            ? 'ALGO LOCAL (0 MB)'
+            : `API READY // ${prev.model.toUpperCase()}`,
       }));
     } catch (err) {
       appStore.evalError.set(err instanceof Error ? err.message : String(err));

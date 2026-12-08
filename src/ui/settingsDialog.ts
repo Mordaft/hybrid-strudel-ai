@@ -49,31 +49,31 @@ export function mountSettingsDialog(parent: HTMLElement): HTMLDialogElement {
           <div class="flex flex-wrap gap-1.5" data-presets></div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <label class="flex flex-col gap-1">
+            <label for="ai-base-url" class="flex flex-col gap-1">
               <span class="text-slate-400 font-mono text-[11px]">Base URL (/v1)</span>
-              <input data-base-url type="url" class="hw-bezel rounded px-2.5 py-1.5 font-mono text-xs text-cyan-200 focus:outline-none focus:border-cyan-400" placeholder="http://localhost:11434/v1" />
+              <input id="ai-base-url" name="ai-base-url" data-base-url type="url" class="hw-bezel rounded px-2.5 py-1.5 font-mono text-xs text-cyan-200 focus:outline-none focus:border-cyan-400" placeholder="http://localhost:11434/v1" />
             </label>
-            <label class="flex flex-col gap-1">
+            <label for="ai-model-name" class="flex flex-col gap-1">
               <span class="text-slate-400 font-mono text-[11px]">Modelo</span>
-              <input data-model type="text" list="ai-detected-models" class="hw-bezel rounded px-2.5 py-1.5 font-mono text-xs text-cyan-200 focus:outline-none focus:border-cyan-400" placeholder="qwen2.5-coder:3b" />
+              <input id="ai-model-name" name="ai-model-name" data-model type="text" list="ai-detected-models" class="hw-bezel rounded px-2.5 py-1.5 font-mono text-xs text-cyan-200 focus:outline-none focus:border-cyan-400" placeholder="qwen2.5-coder:3b" />
               <datalist id="ai-detected-models"></datalist>
             </label>
           </div>
 
-          <div class="p-2.5 rounded-lg bg-chassis-950/80 border border-chassis-700 space-y-2">
+          <form data-key-form autocomplete="off" class="p-2.5 rounded-lg bg-chassis-950/80 border border-chassis-700 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[11px] text-emerald-400">API Key BYOK (Solo RAM de sesión — 0 persistencia)</span>
+              <label for="ai-session-key" class="font-mono text-[11px] text-emerald-400">API Key BYOK (Solo RAM de sesión — 0 persistencia)</label>
               <span data-key-status class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-chassis-800 text-slate-300">SIN CLAVE</span>
             </div>
             <div class="flex gap-2">
-              <input data-api-key type="password" autocomplete="off" spellcheck="false" class="hw-bezel flex-1 rounded px-2.5 py-1.5 font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400" placeholder="Opcional para local; pega aquí tu clave temporal de sesión..." />
-              <button type="button" data-save-key class="hw-btn px-3 py-1.5 rounded font-mono text-[11px] text-emerald-300">APLICAR</button>
+              <input id="ai-session-key" name="ai-session-key" data-api-key type="password" autocomplete="new-password" spellcheck="false" class="hw-bezel flex-1 rounded px-2.5 py-1.5 font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400" placeholder="Opcional para local; pega aquí tu clave temporal de sesión..." />
+              <button type="submit" data-save-key class="hw-btn px-3 py-1.5 rounded font-mono text-[11px] text-emerald-300">APLICAR</button>
               <button type="button" data-clear-key class="hw-btn px-2.5 py-1.5 rounded font-mono text-[11px] text-rose-300">BORRAR</button>
             </div>
             <p class="text-[11px] text-slate-400">
               Nunca se guarda en localStorage, sessionStorage ni IndexedDB. Al cerrar o recargar la pestaña desaparece por completo.
             </p>
-          </div>
+          </form>
 
           <div class="flex items-center gap-2">
             <button type="button" data-test-conn class="hw-btn px-3 py-1.5 rounded font-mono text-[11px] text-cyan-300">
@@ -175,7 +175,8 @@ export function mountSettingsDialog(parent: HTMLElement): HTMLDialogElement {
       : 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-chassis-800 text-slate-300';
   });
 
-  dialog.querySelector('[data-save-key]')!.addEventListener('click', () => {
+  dialog.querySelector<HTMLFormElement>('[data-key-form]')!.addEventListener('submit', (e) => {
+    e.preventDefault();
     setSessionApiKey(keyInput.value);
     keyInput.value = '';
   });
