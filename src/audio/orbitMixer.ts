@@ -8,6 +8,7 @@ export interface OrbitStripState {
   stripGain: GainNode;
   analyser: AnalyserNode;
   timeBuffer: Float32Array<ArrayBuffer>;
+  freqBuffer: Uint8Array<ArrayBuffer>;
 }
 
 /**
@@ -64,8 +65,8 @@ export class OrbitMixer {
     });
 
     const analyser = ac.createAnalyser();
-    analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.72;
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.74;
 
     orbit.output.connect(stripGain);
     stripGain.connect(analyser);
@@ -79,6 +80,7 @@ export class OrbitMixer {
       stripGain,
       analyser,
       timeBuffer: new Float32Array(new ArrayBuffer(analyser.fftSize * 4)),
+      freqBuffer: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)),
     };
 
     this.strips.set(orbitNum, state);
@@ -128,6 +130,34 @@ export class OrbitMixer {
       sum += v * v;
     }
     return Math.min(1, Math.sqrt(sum / buf.length) * 2.4);
+  }
+
+  readOrbitAnalysis(orbitNum: number): {
+    timeDomain: Float32Array<ArrayBuffer>;
+    frequency: Uint8Array<ArrayBuffer>;
+    rms: number;
+  } {
+    const strip = this.strips.get(orbitNum);
+    if (!strip) {
+      return {
+        timeDomain: this.masterTimeBuffer,
+        frequency: this.masterFreqBuffer,
+        rms: 0,
+      };
+    }
+    strip.analyser.getFloatTimeDomainData(strip.timeBuffer);
+    strip.analyser.getByteFrequencyData(strip.freqBuffer);
+    let sum = 0;
+    const buf = strip.timeBuffer;
+    for (let i = 0; i < buf.length; i++) {
+      const v = buf[i];
+      sum += v * v;
+    }
+    return {
+      timeDomain: strip.timeBuffer,
+      frequency: strip.freqBuffer,
+      rms: Math.min(1, Math.sqrt(sum / buf.length) * 2.4),
+    };
   }
 
   readMasterAnalysis(): {

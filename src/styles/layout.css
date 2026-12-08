@@ -68,6 +68,11 @@
     padding-block-end: 3.5rem;
   }
 
+  .zone-tft {
+    min-block-size: 16.5rem;
+    block-size: 17.5rem;
+  }
+
   .zone-console {
     min-block-size: 18rem;
   }

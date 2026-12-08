@@ -58,7 +58,7 @@ describe('Phase 0 — AST Stem Parser & Orbit Injector', () => {
       'mutate',
     );
     expect(updated).toContain('$kick: s("bd*4")');
-    expect(updated).toContain('$bass: n("0 7 3 5").scale("F:minor").s("acid303")');
+    expect(updated).toContain('$bass: n("0 7 3 5")\n  .scale("F:minor")\n  .s("acid303")');
     expect(updated).toContain('$perc: s("~ hh [~ hh] oh")');
   });
 });

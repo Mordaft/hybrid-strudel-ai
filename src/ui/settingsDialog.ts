@@ -61,6 +61,7 @@ export function mountSettingsDialog(parent: HTMLElement): HTMLDialogElement {
           </div>
 
           <form data-key-form autocomplete="off" class="p-2.5 rounded-lg bg-chassis-950/80 border border-chassis-700 space-y-2">
+            <input type="text" name="username" autocomplete="username" aria-hidden="true" tabindex="-1" class="hidden" value="strudel-session" readOnly />
             <div class="flex items-center justify-between gap-2">
               <label for="ai-session-key" class="font-mono text-[11px] text-emerald-400">API Key BYOK (Solo RAM de sesión — 0 persistencia)</label>
               <span data-key-status class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-chassis-800 text-slate-300">SIN CLAVE</span>

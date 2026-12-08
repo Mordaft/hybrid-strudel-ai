@@ -1,6 +1,79 @@
+import { parse, type Node } from 'acorn';
 import { inspectStemBindings, parseStems, type ParsedStem } from './stemParser.ts';
 import type { KnobId } from '../state/controlBus.ts';
 import type { AiAction } from '../ai/types.ts';
+
+interface SpineNode extends Node {
+  type: string;
+  body?: SpineNode[] | SpineNode;
+  expression?: SpineNode;
+  callee?: SpineNode;
+  object?: SpineNode;
+  property?: SpineNode;
+  computed?: boolean;
+}
+
+/**
+ * Formats Strudel labeled blocks so every outer chained `.method(...)` sits on its own
+ * 2-space-indented line (`\n  .method(...)`), keeping decimals, strings, and nested callbacks intact.
+ */
+export function formatStrudelBlock(code: string): string {
+  const trimmed = code.trim();
+  if (!trimmed) return trimmed;
+
+  let ast: SpineNode;
+  try {
+    ast = parse(trimmed, {
+      ecmaVersion: 2022,
+      allowAwaitOutsideFunction: true,
+    }) as unknown as SpineNode;
+  } catch {
+    return trimmed;
+  }
+
+  const body = Array.isArray(ast.body) ? ast.body : [];
+  if (!body.length) return trimmed;
+
+  const formattedStatements: string[] = [];
+
+  for (const stmt of body) {
+    if (
+      stmt.type === 'LabeledStatement' &&
+      stmt.body &&
+      !Array.isArray(stmt.body) &&
+      stmt.body.type === 'ExpressionStatement' &&
+      stmt.body.expression
+    ) {
+      const exprStmt = stmt.body;
+      let cur: SpineNode | undefined = exprStmt.expression;
+      const chainSegments: string[] = [];
+
+      while (
+        cur &&
+        cur.type === 'CallExpression' &&
+        cur.callee?.type === 'MemberExpression' &&
+        !cur.callee.computed &&
+        cur.callee.property
+      ) {
+        const seg = '.' + trimmed.slice(cur.callee.property.start, cur.end).trim();
+        chainSegments.push(seg);
+        cur = cur.callee.object;
+      }
+
+      if (cur && chainSegments.length > 0) {
+        const labelPrefix = trimmed.slice(stmt.start, exprStmt.start).trim();
+        const rootCall = trimmed.slice(cur.start, cur.end).trim();
+        chainSegments.reverse();
+        formattedStatements.push(`${labelPrefix} ${rootCall}\n  ${chainSegments.join('\n  ')}`);
+        continue;
+      }
+    }
+
+    formattedStatements.push(trimmed.slice(stmt.start, stmt.end).trim());
+  }
+
+  return formattedStatements.join('\n\n');
+}
 
 export interface MinimapLineSpec {
   line: number;
@@ -19,7 +92,7 @@ export function applyBlockToCode(
   label: string,
   action: AiAction,
 ): string {
-  const cleanBlock = blockCode.trim();
+  const cleanBlock = formatStrudelBlock(blockCode.trim());
   const stems = parseStems(existingCode);
   const normalizedTarget = label.startsWith('$') ? label : `$${label}`;
   const match = stems.find((s) => s.id === normalizedTarget);
@@ -128,4 +201,40 @@ export function upsertStemKnobBinding(
   const insertion = `\n  .${methodName}(${replacement})`;
   const nextCode = code.slice(0, stem.exprEnd) + insertion + code.slice(stem.exprEnd);
   return { code: nextCode, injectedNewBinding: true };
+}
+
+/**
+ * Converts a 16-step boolean/0-1 mask into a Strudel `.struct(...)` mini-notation string.
+ */
+export function mask16ToStructPattern(mask: ArrayLike<number>): string {
+  let anyActive = false;
+  const tokens: string[] = [];
+  for (let i = 0; i < 16; i++) {
+    const active = Boolean(mask[i]);
+    if (active) anyActive = true;
+    tokens.push(active ? 'x' : '~');
+  }
+  return anyActive ? tokens.join(' ') : '~';
+}
+
+/**
+ * Surgically inserts or updates `.struct("x ~ ...")` on a specific stem without touching other tracks.
+ */
+export function upsertStemStruct16(
+  code: string,
+  stemId: string,
+  mask: ArrayLike<number>,
+): string {
+  const normalizedId = stemId.startsWith('$') ? stemId : `$${stemId}`;
+  const stem = parseStems(code).find((s) => s.id === normalizedId);
+  if (!stem) return code;
+
+  const patternStr = mask16ToStructPattern(mask);
+  const binding = inspectStemBindings(code, normalizedId).get('struct');
+  if (binding) {
+    return code.slice(0, binding.argStart) + `"${patternStr}"` + code.slice(binding.argEnd);
+  }
+
+  const insertion = `\n  .struct("${patternStr}")`;
+  return code.slice(0, stem.exprEnd) + insertion + code.slice(stem.exprEnd);
 }

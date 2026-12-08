@@ -24,6 +24,7 @@ declare module '@strudel/core' {
   export function signal(fn: (t: number) => unknown): Pattern;
   export function createParam(name: string): unknown;
   export function createParams(...names: string[]): Record<string, unknown>;
+  export function registerControl(names: string | string[], ...aliases: string[]): Record<string, unknown>;
   export function isPattern(val: unknown): val is Pattern;
   export const silence: Pattern;
   export function repl(options: Record<string, unknown>): StrudelRepl;

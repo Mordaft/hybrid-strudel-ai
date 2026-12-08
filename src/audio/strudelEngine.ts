@@ -2,7 +2,12 @@ import * as strudelCore from '@strudel/core';
 import * as strudelMini from '@strudel/mini';
 import * as strudelTonal from '@strudel/tonal';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { evalScope, ref, repl, type StrudelRepl } from '@strudel/core';
+import {
+  evalScope,
+  ref,
+  repl,
+  type StrudelRepl,
+} from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
 import { webaudioOutput } from '@strudel/webaudio';
 import { getAudioContext, getSuperdoughAudioController, initAudio, registerSynthSounds } from 'superdough';
@@ -15,6 +20,8 @@ import { punchInFx } from './punchInFx.ts';
 import { ensureCoreOfflineSamplePack, CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
 import { mountDexieBankToSuperdough } from './sampleBridge.ts';
 import { registerBuiltinDspSynths } from './builtinSynths.ts';
+import { createFmMatrixControlScope } from '../tft/fmState.ts';
+import { evaluatePatternStepMask16 } from '../tft/stepSequencer.ts';
 
 export class StrudelAudioEngine {
   private replInstance: StrudelRepl | null = null;
@@ -37,7 +44,8 @@ export class StrudelAudioEngine {
 
   /**
    * Exposes live zero-re-eval `ref()` signals (`k1`..`k8` and `knob(name, fallback)`)
-   * directly into the Strudel evaluation scope.
+   * plus all 4-operator FM matrix routing controls (`fmi20`/`fm20`, `fmi30`/`fm30`,
+   * `fmi40`/`fm40`, `fmi42`/`fm42`, etc.) supported by Superdough's `applyFM`.
    */
   private createControlBridgeScope(): Record<string, unknown> {
     const bridge: Record<string, unknown> = {
@@ -46,6 +54,7 @@ export class StrudelAudioEngine {
     for (const desc of DEFAULT_KNOBS) {
       bridge[desc.id] = ref(() => controlBus.getScaled(desc.id, desc.defaultValue));
     }
+    Object.assign(bridge, createFmMatrixControlScope());
     return bridge;
   }
 
@@ -176,6 +185,16 @@ export class StrudelAudioEngine {
 
   getRegisteredCustomSynths(): Array<{ soundName: string; params: string[] }> {
     return [{ soundName: 'acid303', params: ['lpf', 'resonance', 'decay', 'accent'] }];
+  }
+
+  /**
+   * Evaluates a single stem block in dry-run (without touching live audio scheduler)
+   * and maps its first-cycle event onsets onto a 16-step LED trigger mask.
+   */
+  async computeStemStepMask16(stemBlockCode: string): Promise<Uint8Array> {
+    if (!stemBlockCode.trim()) return new Uint8Array(16);
+    await this.ensureScopeReady();
+    return evaluatePatternStepMask16(stemBlockCode);
   }
 }
 

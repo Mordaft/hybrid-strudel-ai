@@ -342,8 +342,8 @@ export interface VisualCartridgePlugin {
 - **Verificación:** Actuación completa de 4 pistas solo con el rack táctil sin stutter.
 
 ### Fase 3 — Host de Cartuchos TFT y Cartucho Base Interactivo (Semanas 6–7)
-- [ ] Construir `tftHost.ts` (gestión Canvas 2D / WebGL2 High-DPI, selector de cartuchos en el bisel, bucle `rAF` con `VisualFrameState` pre-alocado y *Fault Guard*).
-- [ ] Implementar el cartucho integrado `builtin:tft-groovebox`:
+- [x] Construir `tftHost.ts` (gestión Canvas 2D / WebGL2 High-DPI, selector de cartuchos en el bisel, bucle `rAF` con `VisualFrameState` pre-alocado y *Fault Guard*).
+- [x] Implementar el cartucho integrado `builtin:tft-groovebox`:
   - **Osciloscopio** con *zero-crossing trigger* (Master / Stem).
   - **Espectrograma FFT** logarítmico con *peak-hold*.
   - **Secuenciador LED de 16 pasos** sincronizado al `cycle` + edición directa por clic sobre el stem enfocado.

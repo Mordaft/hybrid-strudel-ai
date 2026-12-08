@@ -2,12 +2,24 @@ import './styles/app.css';
 import './styles/layout.css';
 
 import { appStore } from './state/appStore.ts';
+import { controlBus, type KnobId } from './state/controlBus.ts';
 import { strudelEngine } from './audio/strudelEngine.ts';
 import { orbitMixer } from './audio/orbitMixer.ts';
-import { parseStems } from './editor/stemParser.ts';
-import { applyBlockToCode } from './editor/codePatcher.ts';
+import { inspectStemBindings, parseStems } from './editor/stemParser.ts';
+import {
+  applyBlockToCode,
+  upsertStemKnobBinding,
+  upsertStemStruct16,
+} from './editor/codePatcher.ts';
 import { mountCodeConsole } from './editor/codeConsole.ts';
 import { mountRackController } from './rack/rackController.ts';
+import { mountTftHost } from './tft/tftHost.ts';
+import {
+  applyFmAlgorithmPreset,
+  extractStemFmSnapshot,
+  FM_ALGORITHM_ORDER,
+  getFmOperatorMethodName,
+} from './tft/fmState.ts';
 import { ensureCoreOfflineSamplePack } from './storage/audioBufferCache.ts';
 import { generateAlgorithmicBlock } from './ai/algoMutator.ts';
 import { diagnoseConnectionError, generateValidatedBlock } from './ai/openaiClient.ts';
@@ -26,17 +38,8 @@ function bootstrap(): void {
     <!-- ZONE 1: TRANSPORT & TELEMETRY -->
     <header data-transport-host></header>
 
-    <!-- ZONE 2: VIRTUAL TFT DISPLAY -->
-    <section class="zone-tft hw-panel hw-screws rounded-lg p-2.5 flex flex-col gap-2">
-      <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-widest text-slate-400 px-3 min-w-0">
-        <span class="truncate min-w-0">TFT // <strong class="text-cyan-300">builtin:tft-groovebox</strong></span>
-        <span data-active-stem-badge class="text-amber-300 shrink-0">FOCUS: $BASS</span>
-      </div>
-      <div class="hw-bezel rounded-md p-2 flex-1 min-h-0 min-w-0 flex flex-col gap-2">
-        <canvas data-tft-canvas class="w-full max-w-full flex-1 min-h-[7rem] rounded"></canvas>
-        <div data-step-strip class="grid grid-cols-16 gap-1"></div>
-      </div>
-    </section>
+    <!-- ZONE 2: VIRTUAL TFT CARTRIDGE HOST (Oscilloscope, FFT Peak, Clickable 16-Step, 4-Op FM) -->
+    <section data-tft-host></section>
 
     <!-- ZONE 3: TACTILE CONTROL RACK (8 SVG Encoders + Contextual Tabs + 4 Faders + Performance Pads) -->
     <section data-rack-host></section>
@@ -66,7 +69,7 @@ function bootstrap(): void {
         </div>
       </div>
       <div data-ai-note class="font-mono text-[11px] text-slate-400 truncate">
-        Tip: Pulsa ▶ o Ctrl+Enter para iniciar audio offline (core909 + acid303). Haz clic en M/S/✦/▾ en el gutter o mueve k1–k8 en vivo.
+        Tip: Haz clic en los 16 pasos LED o arrastra los mini-dials OP1–OP4 en la pantalla TFT para editar el ritmo y FM en vivo.
       </div>
     </section>
 
@@ -82,11 +85,16 @@ function bootstrap(): void {
 
   const settingsDialog = mountSettingsDialog(document.body);
   const transportHost = root.querySelector<HTMLElement>('[data-transport-host]')!;
+  const tftHostEl = root.querySelector<HTMLElement>('[data-tft-host]')!;
   const rackHost = root.querySelector<HTMLElement>('[data-rack-host]')!;
   const consoleHost = root.querySelector<HTMLElement>('[data-console-host]')!;
-  const activeStemBadge = root.querySelector<HTMLElement>('[data-active-stem-badge]')!;
   const aiPromptInput = root.querySelector<HTMLInputElement>('[data-ai-prompt]')!;
   const aiNoteEl = root.querySelector<HTMLElement>('[data-ai-note]')!;
+
+  const getActiveStem = () => {
+    const stems = appStore.stems.value;
+    return stems.find((s) => s.id === appStore.activeStemId.value) ?? stems[0] ?? null;
+  };
 
   const evaluateCode = async (code: string): Promise<boolean> => {
     const ok = await strudelEngine.evaluate(code, true);
@@ -193,29 +201,144 @@ function bootstrap(): void {
     },
   });
 
-  root.querySelector('[data-open-settings]')?.addEventListener('click', () => settingsDialog.showModal());
-  for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
-    btn.addEventListener('click', () => {
-      const target = document.querySelector(btn.dataset.jump!);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
+  // --- Cached Reactive TFT Step Mask & FM Snapshot (Zero AST allocations in 60fps loop!) ---
+  let activeStepMask16: Uint8Array = new Uint8Array(16);
+  let stepMaskReqId = 0;
+  let stepMaskTimer: number | undefined;
 
-  appStore.activeStemId.subscribe((id) => {
-    activeStemBadge.textContent = `FOCUS: ${(id ?? 'NONE').toUpperCase()}`;
-  }, true);
+  let cachedFmSnapshot = extractStemFmSnapshot(appStore.code.value, appStore.activeStemId.value);
 
-  // --- Build 16-Step LED Strip ---
-  const stepStrip = root.querySelector<HTMLElement>('[data-step-strip]')!;
-  const stepCells: HTMLElement[] = [];
-  for (let i = 0; i < 16; i++) {
-    const cell = document.createElement('div');
-    cell.className =
-      'h-5 rounded-sm bg-chassis-850 border border-chassis-700 font-mono text-[9px] text-slate-500 flex items-center justify-center transition-colors duration-75';
-    cell.textContent = String(i + 1);
-    stepStrip.appendChild(cell);
-    stepCells.push(cell);
-  }
+  const refreshCachedFmSnapshot = () => {
+    const stem = getActiveStem();
+    cachedFmSnapshot = extractStemFmSnapshot(codeConsole.getCode(), stem?.id ?? null);
+  };
+
+  const scheduleStepMaskRefresh = () => {
+    window.clearTimeout(stepMaskTimer);
+    stepMaskTimer = window.setTimeout(async () => {
+      const stem = getActiveStem();
+      const code = codeConsole.getCode();
+      const parsed = stem ? parseStems(code).find((s) => s.id === stem.id) : undefined;
+      if (!parsed) {
+        activeStepMask16 = new Uint8Array(16);
+        return;
+      }
+      const reqId = ++stepMaskReqId;
+      const blockText = code.slice(parsed.stmtStart, parsed.stmtEnd);
+      const mask = await strudelEngine.computeStemStepMask16(blockText);
+      if (reqId === stepMaskReqId) {
+        activeStepMask16 = mask;
+      }
+    }, 65);
+  };
+
+  // --- Track FM mini-dial drag state on TFT ---
+  let fmDialGesture: {
+    method: string;
+    knobKey: string;
+    macroId?: KnobId;
+    isBoundToKnob: boolean;
+    injected: boolean;
+  } | null = null;
+
+  // --- Mount TFT Visual Cartridge Host (Zone 2) ---
+  const tftHost = mountTftHost(tftHostEl, {
+    onToggleStep: (stepIndex) => {
+      const stem = getActiveStem();
+      if (!stem || stepIndex < 0 || stepIndex >= 16) return;
+
+      const nextMask = new Uint8Array(activeStepMask16);
+      nextMask[stepIndex] = nextMask[stepIndex] ? 0 : 1;
+      activeStepMask16 = nextMask;
+
+      const nextCode = upsertStemStruct16(codeConsole.getCode(), stem.id, nextMask);
+      codeConsole.setCode(nextCode, undefined, true);
+      if (appStore.transport.value === 'playing') {
+        void strudelEngine.evaluate(nextCode, true);
+      }
+      aiNoteEl.textContent = `Paso ${stepIndex + 1}/16 ${nextMask[stepIndex] ? 'activado' : 'silenciado'} en ${stem.id}.`;
+    },
+
+    onCycleFmAlgorithm: () => {
+      const stem = getActiveStem();
+      if (!stem) return;
+      const idx = FM_ALGORITHM_ORDER.indexOf(cachedFmSnapshot.algorithmId);
+      const nextAlgo = FM_ALGORITHM_ORDER[(idx + 1) % FM_ALGORITHM_ORDER.length];
+      const nextCode = applyFmAlgorithmPreset(codeConsole.getCode(), stem.id, nextAlgo);
+      codeConsole.setCode(nextCode, undefined, true);
+      refreshCachedFmSnapshot();
+      if (appStore.transport.value === 'playing') {
+        void strudelEngine.evaluate(nextCode, true);
+      }
+      aiNoteEl.textContent = `Algoritmo FM aplicado a ${stem.id}: ${cachedFmSnapshot.algorithmLabel}`;
+    },
+
+    onAdjustFmOperator: (opId, param, value, phase) => {
+      const stem = getActiveStem();
+      if (!stem) return;
+
+      if (phase === 'start') {
+        const method = getFmOperatorMethodName(cachedFmSnapshot.algorithmId, opId, param);
+        const knobKey = `${stem.id.replace(/^\$/, '')}.${method}`;
+        const binding = inspectStemBindings(codeConsole.getCode(), stem.id).get(method);
+        fmDialGesture = {
+          method,
+          knobKey,
+          macroId: binding?.kind === 'macro' ? binding.macroId : undefined,
+          isBoundToKnob: binding?.kind === 'knob',
+          injected: false,
+        };
+        return;
+      }
+
+      if (!fmDialGesture) return;
+
+      if (phase === 'change') {
+        if (fmDialGesture.macroId) {
+          controlBus.setScaled(fmDialGesture.macroId, value);
+          return;
+        }
+        controlBus.setScaled(fmDialGesture.knobKey, value);
+        if (!fmDialGesture.isBoundToKnob && !fmDialGesture.injected) {
+          fmDialGesture.injected = true;
+          const res = upsertStemKnobBinding(
+            codeConsole.getCode(),
+            stem.id,
+            fmDialGesture.method,
+            fmDialGesture.knobKey,
+            value,
+          );
+          if (res.injectedNewBinding) {
+            fmDialGesture.isBoundToKnob = true;
+            codeConsole.setCode(res.code, undefined, true);
+            if (appStore.transport.value === 'playing') {
+              void strudelEngine.evaluate(res.code, true);
+            }
+          }
+        }
+        refreshCachedFmSnapshot();
+        return;
+      }
+
+      if (phase === 'end') {
+        if (!fmDialGesture.macroId && fmDialGesture.isBoundToKnob) {
+          const current = codeConsole.getCode();
+          const res = upsertStemKnobBinding(
+            current,
+            stem.id,
+            fmDialGesture.method,
+            fmDialGesture.knobKey,
+            value,
+          );
+          if (res.code !== current) {
+            codeConsole.setCode(res.code, undefined, true);
+          }
+        }
+        fmDialGesture = null;
+        refreshCachedFmSnapshot();
+      }
+    },
+  });
 
   // --- Mount Bidirectional Tactile Control Rack (Zone 3) ---
   const rack = mountRackController(rackHost, {
@@ -226,7 +349,29 @@ function bootstrap(): void {
     onFocusStem: (stem) => appStore.activeStemId.set(stem.id),
   });
 
-  // --- Wire AI Prompt Bar ---
+  // Keep TFT step mask & FM snapshot synced whenever code, focused stem, or ControlBus changes
+  appStore.code.subscribe(() => {
+    refreshCachedFmSnapshot();
+    scheduleStepMaskRefresh();
+  }, true);
+
+  appStore.activeStemId.subscribe(() => {
+    refreshCachedFmSnapshot();
+    scheduleStepMaskRefresh();
+  });
+
+  controlBus.subscribe(() => {
+    refreshCachedFmSnapshot();
+  });
+
+  root.querySelector('[data-open-settings]')?.addEventListener('click', () => settingsDialog.showModal());
+  for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
+    btn.addEventListener('click', () => {
+      const target = document.querySelector(btn.dataset.jump!);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-ai-action]')) {
     btn.addEventListener('click', () => void runAiAction(btn.dataset.aiAction as AiAction));
   }
@@ -238,96 +383,44 @@ function bootstrap(): void {
     }
   });
 
-  // --- Shared 60 FPS Canvas & VU Render Loop (Zero allocations per frame) ---
-  const canvas = root.querySelector<HTMLCanvasElement>('[data-tft-canvas]')!;
-  const ctx2d = canvas.getContext('2d');
+  // --- Shared 60 FPS Hardware Loop (Zero AST or heap allocations per frame) ---
+  let prevFrameTime = performance.now();
 
-  let lastStep = -1;
-  const drawFrame = () => {
+  const drawFrame = (now: number) => {
     requestAnimationFrame(drawFrame);
 
-    const cycle = strudelEngine.getCycle();
-    const { timeDomain, frequency, peak } = orbitMixer.readMasterAnalysis();
-    transportBar.updateFrame(cycle, peak);
+    const dt = Math.min(0.1, Math.max(0.001, (now - prevFrameTime) / 1000));
+    prevFrameTime = now;
 
-    const step = appStore.transport.value === 'playing' ? Math.floor((cycle % 1) * 16) : -1;
-    if (step !== lastStep) {
-      if (lastStep >= 0 && stepCells[lastStep]) {
-        stepCells[lastStep].className =
-          'h-5 rounded-sm bg-chassis-850 border border-chassis-700 font-mono text-[9px] text-slate-500 flex items-center justify-center transition-colors duration-75';
-      }
-      if (step >= 0 && stepCells[step]) {
-        stepCells[step].className =
-          'h-5 rounded-sm bg-cyan-400 border border-cyan-200 font-mono text-[9px] font-bold text-slate-950 shadow-[0_0_10px_#22d3ee] flex items-center justify-center transition-colors duration-75';
-      }
-      lastStep = step;
-    }
+    const cycle = strudelEngine.getCycle();
+    const master = orbitMixer.readMasterAnalysis();
+    transportBar.updateFrame(cycle, master.peak);
+
+    const activeStem = getActiveStem();
+    const stemAnalysis =
+      tftHost.scopeSource === 'stem' && activeStem
+        ? orbitMixer.readOrbitAnalysis(activeStem.orbit)
+        : null;
+
+    tftHost.renderFrame({
+      time: now / 1000,
+      dt,
+      cycle,
+      masterTimeDomain: master.timeDomain,
+      masterFrequency: master.frequency,
+      masterPeak: master.peak,
+      stemTimeDomain: stemAnalysis ? stemAnalysis.timeDomain : master.timeDomain,
+      stemFrequency: stemAnalysis ? stemAnalysis.frequency : master.frequency,
+      stemRmsByOrbit: (orbit) => orbitMixer.readOrbitRms(orbit),
+      stepMask16: activeStepMask16,
+      fmAlgorithmId: cachedFmSnapshot.algorithmId,
+      fmAlgorithmLabel: cachedFmSnapshot.algorithmLabel,
+      fmOperators: cachedFmSnapshot.operators,
+      fmEdges: cachedFmSnapshot.edges,
+    });
 
     rack.updateVuMeters();
     codeConsole.updateVuMeters();
-
-    if (!ctx2d) return;
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-
-    ctx2d.fillStyle = '#06090f';
-    ctx2d.fillRect(0, 0, w, h);
-
-    const midX = Math.floor(w * 0.5);
-
-    ctx2d.strokeStyle = 'rgba(56, 67, 87, 0.35)';
-    ctx2d.lineWidth = dpr;
-    ctx2d.beginPath();
-    ctx2d.moveTo(midX, 0);
-    ctx2d.lineTo(midX, h);
-    ctx2d.moveTo(0, h * 0.5);
-    ctx2d.lineTo(midX - 6 * dpr, h * 0.5);
-    ctx2d.stroke();
-
-    let trigger = 0;
-    for (let i = 1; i < timeDomain.length * 0.5; i++) {
-      if (timeDomain[i - 1] <= 0 && timeDomain[i] > 0) {
-        trigger = i;
-        break;
-      }
-    }
-
-    ctx2d.strokeStyle = '#22d3ee';
-    ctx2d.lineWidth = 1.75 * dpr;
-    ctx2d.beginPath();
-    const scopeSamples = Math.min(256, timeDomain.length - trigger);
-    const scopeW = midX - 8 * dpr;
-    for (let i = 0; i < scopeSamples; i++) {
-      const x = 4 * dpr + (i / (scopeSamples - 1)) * scopeW;
-      const y = h * 0.5 - timeDomain[trigger + i] * (h * 0.42);
-      if (i === 0) ctx2d.moveTo(x, y);
-      else ctx2d.lineTo(x, y);
-    }
-    ctx2d.stroke();
-
-    const bars = 24;
-    const specX = midX + 8 * dpr;
-    const specW = w - specX - 6 * dpr;
-    const barGap = 2 * dpr;
-    const barW = Math.max(2 * dpr, (specW - barGap * (bars - 1)) / bars);
-
-    for (let b = 0; b < bars; b++) {
-      const binIndex = Math.min(
-        frequency.length - 1,
-        Math.floor(Math.pow(b / bars, 1.8) * (frequency.length * 0.65)),
-      );
-      const val = frequency[binIndex] / 255;
-      const barH = Math.max(2 * dpr, val * (h - 10 * dpr));
-      const x = specX + b * (barW + barGap);
-      const y = h - 4 * dpr - barH;
-      ctx2d.fillStyle = b < 8 ? '#22d3ee' : b < 16 ? '#10b981' : '#f59e0b';
-      ctx2d.fillRect(x, y, barW, barH);
-    }
   };
 
   requestAnimationFrame(drawFrame);
