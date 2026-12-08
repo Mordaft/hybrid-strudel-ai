@@ -1,4 +1,5 @@
-import { parseStems, type ParsedStem } from './stemParser.ts';
+import { inspectStemBindings, parseStems, type ParsedStem } from './stemParser.ts';
+import type { KnobId } from '../state/controlBus.ts';
 import type { AiAction } from '../ai/types.ts';
 
 export interface MinimapLineSpec {
@@ -72,4 +73,59 @@ export function computeMinimapLines(
   }
 
   return result;
+}
+
+export function formatParamNumber(val: number): string {
+  if (!Number.isFinite(val)) return '0';
+  const abs = Math.abs(val);
+  if (abs >= 100) return String(Math.round(val));
+  if (abs >= 10) return String(Number(val.toFixed(1)));
+  return String(Number(val.toFixed(3)));
+}
+
+export interface UpsertKnobResult {
+  code: string;
+  injectedNewBinding: boolean;
+  boundMacroId?: KnobId;
+}
+
+/**
+ * Surgically binds a stem parameter to `knob("<key>", <val>)` via AST offsets without touching
+ * other stems, or preserves an existing `k1..k8` macro binding.
+ */
+export function upsertStemKnobBinding(
+  code: string,
+  stemId: string,
+  methodName: string,
+  knobKey: string,
+  value: number,
+): UpsertKnobResult {
+  const normalizedId = stemId.startsWith('$') ? stemId : `$${stemId}`;
+  const stem = parseStems(code).find((s) => s.id === normalizedId);
+  if (!stem) {
+    return { code, injectedNewBinding: false };
+  }
+
+  const binding = inspectStemBindings(code, normalizedId).get(methodName);
+  if (binding?.kind === 'macro') {
+    return { code, injectedNewBinding: false, boundMacroId: binding.macroId };
+  }
+
+  const formattedVal = formatParamNumber(value);
+
+  if (binding?.kind === 'knob') {
+    const replacement = `knob("${binding.knobKey}", ${formattedVal})`;
+    const nextCode = code.slice(0, binding.argStart) + replacement + code.slice(binding.argEnd);
+    return { code: nextCode, injectedNewBinding: false };
+  }
+
+  const replacement = `knob("${knobKey}", ${formattedVal})`;
+  if (binding) {
+    const nextCode = code.slice(0, binding.argStart) + replacement + code.slice(binding.argEnd);
+    return { code: nextCode, injectedNewBinding: true };
+  }
+
+  const insertion = `\n  .${methodName}(${replacement})`;
+  const nextCode = code.slice(0, stem.exprEnd) + insertion + code.slice(stem.exprEnd);
+  return { code: nextCode, injectedNewBinding: true };
 }

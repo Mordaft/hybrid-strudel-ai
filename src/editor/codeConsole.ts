@@ -21,7 +21,7 @@ export interface CodeConsoleCallbacks {
 
 export interface CodeConsoleHandle {
   getCode(): string;
-  setCode(nextCode: string, focusStemId?: string): void;
+  setCode(nextCode: string, focusStemId?: string, preserveCursor?: boolean): void;
   updateVuMeters(): void;
   focus(): void;
   destroy(): void;
@@ -271,15 +271,21 @@ export function mountCodeConsole(
     getCode(): string {
       return view.state.doc.toString();
     },
-    setCode(nextCode: string, focusStemId?: string): void {
+    setCode(nextCode: string, focusStemId?: string, preserveCursor = false): void {
       const current = view.state.doc.toString();
       if (current !== nextCode) {
+        const prevAnchor = Math.min(nextCode.length, view.state.selection.main.head);
+        const prevScrollTop = view.scrollDOM.scrollTop;
         view.dispatch({
           changes: { from: 0, to: current.length, insert: nextCode },
+          selection: preserveCursor ? { anchor: prevAnchor } : undefined,
         });
+        if (preserveCursor) {
+          view.scrollDOM.scrollTop = prevScrollTop;
+        }
       }
       refreshParsedStems(nextCode);
-      if (focusStemId) {
+      if (focusStemId && !preserveCursor) {
         const target = currentStems.find((s) => s.id === focusStemId);
         if (target) {
           const pos = Math.max(0, Math.min(view.state.doc.length, target.stmtStart));

@@ -11,6 +11,7 @@ import { controlBus, DEFAULT_KNOBS } from '../state/controlBus.ts';
 import { injectOrbitsIntoCode, parseStems, type ParsedStem } from '../editor/stemParser.ts';
 import { orbitMixer } from './orbitMixer.ts';
 import { dspTelemetry } from './dspTelemetry.ts';
+import { punchInFx } from './punchInFx.ts';
 import { ensureCoreOfflineSamplePack, CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
 import { mountDexieBankToSuperdough } from './sampleBridge.ts';
 import { registerBuiltinDspSynths } from './builtinSynths.ts';
@@ -71,6 +72,7 @@ export class StrudelAudioEngine {
     await mountDexieBankToSuperdough(CORE_OFFLINE_BANK_ID);
 
     orbitMixer.ensureMasterTap();
+    await punchInFx.attach(ac, getSuperdoughAudioController());
     await dspTelemetry.attach(ac, getSuperdoughAudioController().output.destinationGain);
 
     // Use `repl()` directly instead of `webaudioRepl()` to avoid an upstream bug in
@@ -148,6 +150,7 @@ export class StrudelAudioEngine {
   setBpm(bpm: number): void {
     const clamped = Math.max(40, Math.min(240, bpm));
     appStore.bpm.set(clamped);
+    punchInFx.updateBpm(clamped);
     if (this.replInstance) {
       // Standard 4/4: 1 cycle = 4 beats -> cps = bpm / 60 / 4
       this.replInstance.setCps(clamped / 240);

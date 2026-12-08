@@ -2,30 +2,18 @@ import './styles/app.css';
 import './styles/layout.css';
 
 import { appStore } from './state/appStore.ts';
-import { controlBus, DEFAULT_KNOBS, type KnobId } from './state/controlBus.ts';
 import { strudelEngine } from './audio/strudelEngine.ts';
 import { orbitMixer } from './audio/orbitMixer.ts';
 import { parseStems } from './editor/stemParser.ts';
 import { applyBlockToCode } from './editor/codePatcher.ts';
 import { mountCodeConsole } from './editor/codeConsole.ts';
+import { mountRackController } from './rack/rackController.ts';
 import { ensureCoreOfflineSamplePack } from './storage/audioBufferCache.ts';
 import { generateAlgorithmicBlock } from './ai/algoMutator.ts';
 import { diagnoseConnectionError, generateValidatedBlock } from './ai/openaiClient.ts';
 import type { AiAction, AiGenerationContext } from './ai/types.ts';
 import { mountTransportBar } from './ui/transportBar.ts';
 import { mountSettingsDialog } from './ui/settingsDialog.ts';
-
-function syncRangeCss(input: HTMLInputElement): void {
-  input.style.setProperty('--attr-min', input.min || '0');
-  input.style.setProperty('--attr-max', input.max || '100');
-  input.style.setProperty('--control-value', input.value);
-}
-
-function formatKnobValue(val: number, unit: string): string {
-  if (val >= 1000) return `${(val / 1000).toFixed(2)}k${unit === 'Hz' ? 'Hz' : unit}`;
-  if (val >= 100) return `${Math.round(val)}${unit}`;
-  return `${val.toFixed(2)}${unit}`;
-}
 
 function bootstrap(): void {
   const root = document.getElementById('app');
@@ -50,24 +38,8 @@ function bootstrap(): void {
       </div>
     </section>
 
-    <!-- ZONE 3: TACTILE CONTROL RACK (8 Live ref() Controls + 4 Orbit Strips w/ Live VU) -->
-    <section class="zone-rack hw-panel hw-screws rounded-lg p-2.5 grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-3 min-h-0">
-      <div class="flex flex-col gap-2 min-h-0">
-        <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-slate-400 pl-3">
-          <span>MACROS EN VIVO (STRUDEL ref() — CERO RE-EVAL)</span>
-          <span class="text-cyan-300">k1..k8</span>
-        </div>
-        <div data-knob-grid class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1 content-start"></div>
-      </div>
-
-      <div class="flex flex-col gap-2 min-h-0 border-t lg:border-t-0 lg:border-l border-chassis-700 pt-2 lg:pt-0 lg:pl-3 pr-3">
-        <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-slate-400">
-          <span>ORBIT MIXER (0ms AUDIO + VU REAL)</span>
-          <span class="text-amber-300">PER-STEM</span>
-        </div>
-        <div data-orbit-strips class="grid grid-cols-4 gap-2 flex-1 min-h-0"></div>
-      </div>
-    </section>
+    <!-- ZONE 3: TACTILE CONTROL RACK (8 SVG Encoders + Contextual Tabs + 4 Faders + Performance Pads) -->
+    <section data-rack-host></section>
 
     <!-- ZONE 4: CODEMIRROR 6 STEM-AWARE CONSOLE + AI PROMPT BAR -->
     <section class="zone-console hw-panel rounded-lg p-2.5 flex flex-col gap-2 min-h-0">
@@ -110,6 +82,7 @@ function bootstrap(): void {
 
   const settingsDialog = mountSettingsDialog(document.body);
   const transportHost = root.querySelector<HTMLElement>('[data-transport-host]')!;
+  const rackHost = root.querySelector<HTMLElement>('[data-rack-host]')!;
   const consoleHost = root.querySelector<HTMLElement>('[data-console-host]')!;
   const activeStemBadge = root.querySelector<HTMLElement>('[data-active-stem-badge]')!;
   const aiPromptInput = root.querySelector<HTMLInputElement>('[data-ai-prompt]')!;
@@ -244,140 +217,14 @@ function bootstrap(): void {
     stepCells.push(cell);
   }
 
-  // --- Build 8 Live ref() Macro Controls (k1..k8) ---
-  const knobGrid = root.querySelector<HTMLElement>('[data-knob-grid]')!;
-  for (const desc of DEFAULT_KNOBS) {
-    const card = document.createElement('div');
-    card.className = 'hw-bezel rounded p-2 flex flex-col justify-between gap-1';
-
-    const top = document.createElement('div');
-    top.className = 'flex items-center justify-between gap-1.5 font-mono text-[10px] min-w-0';
-    const nameSpan = document.createElement('span');
-    nameSpan.className = desc.accent === 'amber' ? 'text-amber-300 font-semibold truncate' : 'text-cyan-300 font-semibold truncate';
-    nameSpan.textContent = `${desc.id.toUpperCase()}·${desc.label}`;
-    const valSpan = document.createElement('span');
-    valSpan.className = 'text-slate-300 shrink-0 tabular-nums';
-    valSpan.textContent = formatKnobValue(controlBus.getScaled(desc.id), desc.unit);
-    top.append(nameSpan, valSpan);
-
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.id = `macro-${desc.id}`;
-    slider.name = `macro-${desc.id}`;
-    slider.className = 'hw-slider';
-    slider.min = '0';
-    slider.max = '1000';
-    slider.step = '1';
-    slider.value = String(Math.round(controlBus.getNormalized(desc.id) * 1000));
-    slider.setAttribute('aria-label', `${desc.label} (${desc.id})`);
-    if (desc.accent === 'amber') {
-      slider.style.setProperty('--slider-fill-color', 'var(--color-led-amber)');
-    }
-    syncRangeCss(slider);
-
-    slider.addEventListener('input', () => {
-      syncRangeCss(slider);
-      const norm = Number(slider.value) / 1000;
-      const scaled = controlBus.setNormalized(desc.id as KnobId, norm);
-      valSpan.textContent = formatKnobValue(scaled, desc.unit);
-      slider.setAttribute('aria-valuetext', valSpan.textContent);
-    });
-
-    slider.addEventListener('dblclick', () => {
-      const scaled = controlBus.resetKnob(desc.id as KnobId);
-      slider.value = String(Math.round(controlBus.getNormalized(desc.id) * 1000));
-      syncRangeCss(slider);
-      valSpan.textContent = formatKnobValue(scaled, desc.unit);
-    });
-
-    card.append(top, slider);
-    knobGrid.appendChild(card);
-  }
-
-  // --- Build Dynamic Orbit Strips synced bidirectionally with appStore.stems ---
-  const orbitStripsEl = root.querySelector<HTMLElement>('[data-orbit-strips]')!;
-  const orbitVuBars = new Map<number, HTMLElement>();
-
-  const renderOrbitStrips = () => {
-    const stems = appStore.stems.value;
-    orbitStripsEl.innerHTML = '';
-    orbitVuBars.clear();
-
-    for (const stem of stems.slice(0, 4)) {
-      const strip = document.createElement('div');
-      strip.className = 'hw-bezel rounded p-1.5 flex flex-col items-center justify-between gap-1.5 min-h-0';
-
-      const header = document.createElement('button');
-      header.type = 'button';
-      header.className = 'w-full font-mono text-[10px] font-bold tracking-wider truncate rounded py-0.5 hover:bg-chassis-800';
-      header.style.color = stem.color;
-      header.textContent = stem.label;
-      header.addEventListener('click', () => appStore.activeStemId.set(stem.id));
-
-      const vuWrap = document.createElement('div');
-      vuWrap.className = 'w-2.5 flex-1 min-h-[2.75rem] bg-chassis-950 rounded-full overflow-clip flex items-end p-0.5 border border-chassis-700';
-      const vuFill = document.createElement('div');
-      vuFill.className = 'w-full rounded-full transition-[height] duration-75';
-      vuFill.style.height = '0%';
-      vuFill.style.background = `linear-gradient(to top, #10b981, ${stem.color})`;
-      vuWrap.appendChild(vuFill);
-
-      const fader = document.createElement('input');
-      fader.type = 'range';
-      fader.id = `orbit-gain-${stem.orbit}`;
-      fader.name = `orbit-gain-${stem.orbit}`;
-      fader.className = 'hw-slider';
-      fader.min = '0';
-      fader.max = '120';
-      fader.value = String(Math.round(stem.gain * 100));
-      fader.setAttribute('aria-label', `Volumen ${stem.label}`);
-      fader.style.setProperty('--slider-fill-color', stem.color);
-      syncRangeCss(fader);
-
-      fader.addEventListener('input', () => {
-        syncRangeCss(fader);
-        const g = Number(fader.value) / 100;
-        orbitMixer.setGain(stem.orbit, g);
-        stem.gain = g;
-      });
-
-      const msRow = document.createElement('div');
-      msRow.className = 'grid grid-cols-2 gap-1 w-full font-mono text-[10px]';
-
-      const muteBtn = document.createElement('button');
-      muteBtn.type = 'button';
-      muteBtn.dataset.orbitMute = stem.id;
-      muteBtn.textContent = 'M';
-      muteBtn.className = `hw-btn rounded py-0.5 ${stem.muted ? 'border-rose-500 text-rose-400' : 'text-slate-400'}`;
-      muteBtn.addEventListener('click', () => {
-        const next = !stem.muted;
-        orbitMixer.setMuted(stem.orbit, next);
-        appStore.stems.update((list) =>
-          list.map((s) => (s.id === stem.id ? { ...s, muted: next } : s)),
-        );
-      });
-
-      const soloBtn = document.createElement('button');
-      soloBtn.type = 'button';
-      soloBtn.dataset.orbitSolo = stem.id;
-      soloBtn.textContent = 'S';
-      soloBtn.className = `hw-btn rounded py-0.5 ${stem.solo ? 'border-amber-400 text-amber-300' : 'text-slate-400'}`;
-      soloBtn.addEventListener('click', () => {
-        const next = !stem.solo;
-        orbitMixer.setSolo(stem.orbit, next);
-        appStore.stems.update((list) =>
-          list.map((s) => (s.id === stem.id ? { ...s, solo: next } : s)),
-        );
-      });
-
-      msRow.append(muteBtn, soloBtn);
-      strip.append(header, vuWrap, fader, msRow);
-      orbitStripsEl.appendChild(strip);
-      orbitVuBars.set(stem.orbit, vuFill);
-    }
-  };
-
-  appStore.stems.subscribe(renderOrbitStrips, true);
+  // --- Mount Bidirectional Tactile Control Rack (Zone 3) ---
+  const rack = mountRackController(rackHost, {
+    getCode: () => codeConsole.getCode(),
+    setCode: (nextCode, focusStemId, preserveCursor) =>
+      codeConsole.setCode(nextCode, focusStemId, preserveCursor),
+    onHotSwap: (code) => strudelEngine.evaluate(code, true),
+    onFocusStem: (stem) => appStore.activeStemId.set(stem.id),
+  });
 
   // --- Wire AI Prompt Bar ---
   for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-ai-action]')) {
@@ -416,9 +263,7 @@ function bootstrap(): void {
       lastStep = step;
     }
 
-    for (const [orbit, bar] of orbitVuBars.entries()) {
-      bar.style.height = `${Math.round(orbitMixer.readOrbitRms(orbit) * 100)}%`;
-    }
+    rack.updateVuMeters();
     codeConsole.updateVuMeters();
 
     if (!ctx2d) return;

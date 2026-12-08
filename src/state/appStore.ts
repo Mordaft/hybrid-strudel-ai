@@ -78,11 +78,11 @@ export const appStore = {
   }),
   aiConfig: createSignal<AiEndpointConfig>({
     mode: 'openai-compat',
-    baseUrl: 'http://localhost:11434/v1',
-    model: 'qwen2.5-coder:3b',
+    baseUrl: 'http://localhost:1234/v1',
+    model: 'gemma4-26b-e4b-it-qat@q4_k_xl',
     temperature: 0.25,
     status: 'ready',
-    statusMessage: 'OPENAI-COMPAT (LOCAL / BYOK)',
+    statusMessage: 'LM STUDIO // GEMMA4-26B',
   }),
   workspaceName: createSignal<string | null>(null),
 };

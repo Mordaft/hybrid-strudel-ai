@@ -48,8 +48,12 @@ export async function listOpenAiModels(baseUrl: string): Promise<string[]> {
   return (data.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
 }
 
-function extractPayload(rawContent: string, fallbackLabel: string): RawAiPayload {
-  const cleaned = stripMarkdownFences(rawContent);
+export function extractPayload(rawContent: string, fallbackLabel: string): RawAiPayload {
+  const withoutThoughts = rawContent
+    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
+  const cleaned = stripMarkdownFences(withoutThoughts);
   try {
     const parsed = JSON.parse(cleaned) as RawAiPayload;
     if (parsed && typeof parsed.code === 'string') {

@@ -10,8 +10,8 @@ import { diagnoseConnectionError, listOpenAiModels } from '../ai/openaiClient.ts
 import { getStorageStats, requestPersistentStorage } from '../storage/db.ts';
 
 const PRESETS = [
+  { label: 'LM Studio (Gemma 4)', baseUrl: 'http://localhost:1234/v1', model: 'gemma4-26b-e4b-it-qat@q4_k_xl', mode: 'openai-compat' as const },
   { label: 'Ollama (Local)', baseUrl: 'http://localhost:11434/v1', model: 'qwen2.5-coder:3b', mode: 'openai-compat' as const },
-  { label: 'LM Studio (Local)', baseUrl: 'http://localhost:1234/v1', model: 'local-model', mode: 'openai-compat' as const },
   { label: 'llama.cpp (Local)', baseUrl: 'http://localhost:8080/v1', model: 'qwen2.5-coder', mode: 'openai-compat' as const },
   { label: 'OpenAI (BYOK)', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', mode: 'openai-compat' as const },
   { label: 'Solo Algorítmico (0 MB)', baseUrl: '', model: 'algo-local', mode: 'algo-only' as const },

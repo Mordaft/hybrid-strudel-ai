@@ -322,23 +322,23 @@ export interface VisualCartridgePlugin {
 ## 5. Plan de Desarrollo por Fases (12–14 Semanas)
 
 ### Fase 0 — Fundación, Dexie DB, Licencia y Spike Técnico (Semana 1)
-- [ ] Inicializar repositorio con `LICENSE` (AGPL-3.0), `README.md` con créditos, **Vite + TypeScript + Tailwind CSS v4 + `vite-plugin-pwa` + `dexie`** (cero frameworks UI).
-- [ ] Implementar `src/state/signal.ts`, `controlBus.ts` y esquema inicial `src/storage/db.ts` (Dexie).
-- [ ] **Spike A (Audio + Orbits + `registerSound`):** Validar `@strudel/core`, `@strudel/webaudio`, `@strudel/transpiler`, `superdough`, inyección de `.orbit(n)`, `GainNode`/`AnalyserNode` por pista, señales `ref()` y registro dinámico de un sinte de prueba vía `registerSound`.
-- [ ] **Spike B (IA OpenAI-Compat):** Validar cliente `/v1/chat/completions` con clave efímera en RAM + validador AST + dry-run `queryArc`.
-- [ ] Preparar **Core Offline Sample Pack** (TR-808, TR-909, kit base) precacheado y cargable vía `audioBufferCache.ts`.
+- [x] Inicializar repositorio con `LICENSE` (AGPL-3.0), `README.md` con créditos, **Vite + TypeScript + Tailwind CSS v4 + `vite-plugin-pwa` + `dexie`** (cero frameworks UI).
+- [x] Implementar `src/state/signal.ts`, `controlBus.ts` y esquema inicial `src/storage/db.ts` (Dexie).
+- [x] **Spike A (Audio + Orbits + `registerSound`):** Validar `@strudel/core`, `@strudel/webaudio`, `@strudel/transpiler`, `superdough`, inyección de `.orbit(n)`, `GainNode`/`AnalyserNode` por pista, señales `ref()` y registro dinámico de un sinte de prueba vía `registerSound`.
+- [x] **Spike B (IA OpenAI-Compat):** Validar cliente `/v1/chat/completions` con clave efímera en RAM + validador AST + dry-run `queryArc`.
+- [x] Preparar **Core Offline Sample Pack** (TR-808, TR-909, kit base) precacheado y cargable vía `audioBufferCache.ts`.
 - **Verificación:** 2 pistas Strudel + 1 sinte custom sonando con VUs independientes, modulación sin glitches y respuesta validada desde endpoint OpenAI-compatible.
 
 ### Fase 1 — Shell Hardware 16:9 / Vertical + Editor Stem-Aware (Semanas 2–3)
-- [ ] Maquetar tokens hardware en Tailwind v4 y el grid dual exacto: **Desktop 16:9 escalable (1080p→4K)** + **único reordenamiento vertical** con barra `SYNTH / CODE / AI / MIXER / MIDI`.
-- [ ] Construir **Zona 1**: transporte, `BPM` + `TAP`, `CYCLE`, `SWING`, `KEY`, `AudioWorklet` de carga DSP, medidor Master, estado de IA, indicador de Workspace y `<dialog>` de Ajustes + Créditos.
-- [ ] Integrar **CodeMirror 6** + parser AST de stems `$label:` + gutter personalizado (VU meter por orbit, `M`/`S`, barra de color, `✦`, colapso) + minimapa + barra `RUN / STOP / CLEAR / MUTE ALL`.
+- [x] Maquetar tokens hardware en Tailwind v4 y el grid dual exacto: **Desktop 16:9 escalable (1080p→4K)** + **único reordenamiento vertical** con barra `SYNTH / CODE / AI / MIXER / MIDI`.
+- [x] Construir **Zona 1**: transporte, `BPM` + `TAP`, `CYCLE`, `SWING`, `KEY`, `AudioWorklet` de carga DSP, medidor Master, estado de IA, indicador de Workspace y `<dialog>` de Ajustes + Créditos.
+- [x] Integrar **CodeMirror 6** + parser AST de stems `$label:` + gutter personalizado (VU meter por orbit, `M`/`S`, barra de color, `✦`, colapso) + minimapa + barra `RUN / STOP / CLEAR / MUTE ALL`.
 - **Verificación:** Edición multipista en vivo sin cortes en 1080p, 4K y vertical con VUs a 60 fps.
 
 ### Fase 2 — Rack Táctil Bidireccional y Performance Pads (Semanas 4–5)
-- [ ] Implementar controles táctiles puros (Pointer Events + SVG/CSS): **8 Encoders rotatorios** con LED ring, **4 Faders verticales** logarítmicos y **Pads táctiles**.
-- [ ] Conectar encoders al `ControlBus` con auto-vinculación al stem enfocado y pestañas `MACRO`, `FX`, `FM SYNTH`, `MATRIX` (inyectando parámetros en AST al primer giro si no existen).
-- [ ] Conectar faders a los `GainNode` de orbits (0 ms) e implementar el `AudioWorklet` de **`ROLL` / `STUTTER`** sincronizado al BPM.
+- [x] Implementar controles táctiles puros (Pointer Events + SVG/CSS): **8 Encoders rotatorios** con LED ring, **4 Faders verticales** logarítmicos y **Pads táctiles**.
+- [x] Conectar encoders al `ControlBus` con auto-vinculación al stem enfocado y pestañas `MACRO`, `FX`, `FM SYNTH`, `MATRIX` (inyectando parámetros en AST al primer giro si no existen).
+- [x] Conectar faders a los `GainNode` de orbits (0 ms) e implementar el `AudioWorklet` de **`ROLL` / `STUTTER`** sincronizado al BPM.
 - **Verificación:** Actuación completa de 4 pistas solo con el rack táctil sin stutter.
 
 ### Fase 3 — Host de Cartuchos TFT y Cartucho Base Interactivo (Semanas 6–7)

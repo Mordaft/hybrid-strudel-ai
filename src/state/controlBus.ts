@@ -85,6 +85,10 @@ export class ControlBus {
     return this.named.get(key) ?? fallback;
   }
 
+  hasKey(key: string): boolean {
+    return this.descriptors.has(key) || this.named.has(key);
+  }
+
   getNormalized(id: KnobId): number {
     const desc = this.descriptors.get(id);
     return desc ? this.normalized[desc.index] : 0;

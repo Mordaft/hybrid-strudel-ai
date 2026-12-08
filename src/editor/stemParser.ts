@@ -1,8 +1,13 @@
 import { parse, type Node } from 'acorn';
 import { STEM_PALETTE, type StemMeta } from '../state/appStore.ts';
+import type { KnobId } from '../state/controlBus.ts';
 
 interface AcornNode extends Node {
   type: string;
+  name?: string;
+  value?: unknown;
+  operator?: string;
+  argument?: AcornNode;
   body?: AcornNode[] | AcornNode;
   label?: { name: string };
   expression?: AcornNode;
@@ -21,7 +26,14 @@ export interface ParsedStem extends StemMeta {
   exprEnd: number;
   hasExplicitOrbit: boolean;
   detectedMethods: string[];
+  usedMacros: KnobId[];
 }
+
+export type StemParamBinding =
+  | { kind: 'macro'; macroId: KnobId; argStart: number; argEnd: number }
+  | { kind: 'knob'; knobKey: string; fallbackValue: number; argStart: number; argEnd: number }
+  | { kind: 'literal'; literalValue: number; argStart: number; argEnd: number }
+  | { kind: 'expression'; rawText: string; argStart: number; argEnd: number };
 
 function collectChainMethods(node: AcornNode | undefined, acc: Set<string>): void {
   if (!node) return;
@@ -29,10 +41,43 @@ function collectChainMethods(node: AcornNode | undefined, acc: Set<string>): voi
     if (node.callee?.type === 'MemberExpression' && node.callee.property?.name) {
       acc.add(node.callee.property.name);
       collectChainMethods(node.callee.object, acc);
-    } else if (node.callee?.type === 'Identifier' && (node.callee as unknown as { name?: string }).name) {
-      acc.add((node.callee as unknown as { name: string }).name);
+    } else if (node.callee?.type === 'Identifier' && node.callee.name) {
+      acc.add(node.callee.name);
     }
   }
+}
+
+function collectUsedMacros(node: unknown, acc: Set<KnobId>): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectUsedMacros(item, acc);
+    return;
+  }
+  const n = node as AcornNode;
+  if (n.type === 'Identifier' && typeof n.name === 'string' && /^k[1-8]$/.test(n.name)) {
+    acc.add(n.name as KnobId);
+  }
+  for (const key of Object.keys(n)) {
+    if (key === 'loc' || key === 'start' || key === 'end') continue;
+    collectUsedMacros((n as unknown as Record<string, unknown>)[key], acc);
+  }
+}
+
+function extractNumericLiteral(node: AcornNode | undefined): number | null {
+  if (!node) return null;
+  if (node.type === 'Literal' && typeof node.value === 'number' && Number.isFinite(node.value)) {
+    return node.value;
+  }
+  if (
+    node.type === 'UnaryExpression' &&
+    node.operator === '-' &&
+    node.argument?.type === 'Literal' &&
+    typeof node.argument.value === 'number' &&
+    Number.isFinite(node.argument.value)
+  ) {
+    return -node.argument.value;
+  }
+  return null;
 }
 
 /**
@@ -68,7 +113,9 @@ export function parseStems(code: string, previous: readonly StemMeta[] = []): Pa
     if (!expr) continue;
 
     const methods = new Set<string>();
+    const macros = new Set<KnobId>();
     collectChainMethods(expr, methods);
+    collectUsedMacros(expr, macros);
 
     const orbit = stems.length + 1;
     const prev = prevById.get(id);
@@ -89,6 +136,7 @@ export function parseStems(code: string, previous: readonly StemMeta[] = []): Pa
       exprEnd: expr.end,
       hasExplicitOrbit: methods.has('orbit'),
       detectedMethods: Array.from(methods),
+      usedMacros: Array.from(macros),
     });
   }
 
@@ -137,4 +185,87 @@ export function findStemAtOffset(stems: readonly StemMeta[], offset: number): St
     }
   }
   return nearest;
+}
+
+/**
+ * Inspects a single labeled stem's method chain and classifies each parameter's current argument
+ * (`k1..k8` macro, `knob(key, fallback)`, numeric literal, or arbitrary expression).
+ */
+export function inspectStemBindings(code: string, stemId: string): Map<string, StemParamBinding> {
+  const result = new Map<string, StemParamBinding>();
+  let ast: AcornNode;
+  try {
+    ast = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true }) as unknown as AcornNode;
+  } catch {
+    return result;
+  }
+
+  const normalizedTarget = stemId.startsWith('$') ? stemId : `$${stemId}`;
+  const body = Array.isArray(ast.body) ? ast.body : [];
+  let anonymousCount = 0;
+
+  for (const stmt of body) {
+    if (stmt.type !== 'LabeledStatement' || !stmt.label) continue;
+    const rawLabel = stmt.label.name;
+    const cleanLabel = rawLabel.replace(/^_+|_+$/g, '') || '$';
+    const id = cleanLabel === '$' ? `$${++anonymousCount}` : cleanLabel;
+    if (id !== normalizedTarget) continue;
+
+    const exprStmt = stmt.body as AcornNode | undefined;
+    let cursor = exprStmt?.type === 'ExpressionStatement' ? exprStmt.expression : undefined;
+
+    while (cursor && cursor.type === 'CallExpression') {
+      if (cursor.callee?.type === 'MemberExpression' && cursor.callee.property?.name) {
+        const methodName = cursor.callee.property.name;
+        const arg0 = cursor.arguments?.[0];
+        if (arg0 && !result.has(methodName)) {
+          if (arg0.type === 'Identifier' && typeof arg0.name === 'string' && /^k[1-8]$/.test(arg0.name)) {
+            result.set(methodName, {
+              kind: 'macro',
+              macroId: arg0.name as KnobId,
+              argStart: arg0.start,
+              argEnd: arg0.end,
+            });
+          } else if (
+            arg0.type === 'CallExpression' &&
+            arg0.callee?.type === 'Identifier' &&
+            arg0.callee.name === 'knob' &&
+            arg0.arguments?.[0]?.type === 'Literal' &&
+            typeof arg0.arguments[0].value === 'string'
+          ) {
+            result.set(methodName, {
+              kind: 'knob',
+              knobKey: arg0.arguments[0].value,
+              fallbackValue: extractNumericLiteral(arg0.arguments[1]) ?? 0.5,
+              argStart: arg0.start,
+              argEnd: arg0.end,
+            });
+          } else {
+            const num = extractNumericLiteral(arg0);
+            if (num !== null) {
+              result.set(methodName, {
+                kind: 'literal',
+                literalValue: num,
+                argStart: arg0.start,
+                argEnd: arg0.end,
+              });
+            } else {
+              result.set(methodName, {
+                kind: 'expression',
+                rawText: code.slice(arg0.start, arg0.end),
+                argStart: arg0.start,
+                argEnd: arg0.end,
+              });
+            }
+          }
+        }
+        cursor = cursor.callee.object;
+      } else {
+        break;
+      }
+    }
+    break;
+  }
+
+  return result;
 }
