@@ -1,0 +1,172 @@
+import * as strudelCore from '@strudel/core';
+import * as strudelMini from '@strudel/mini';
+import * as strudelTonal from '@strudel/tonal';
+import * as strudelWebaudio from '@strudel/webaudio';
+import { evalScope, ref, type StrudelRepl } from '@strudel/core';
+import { transpiler } from '@strudel/transpiler';
+import { webaudioRepl } from '@strudel/webaudio';
+import { getAudioContext, initAudio, registerSynthSounds } from 'superdough';
+import { appStore } from '../state/appStore.ts';
+import { controlBus, DEFAULT_KNOBS } from '../state/controlBus.ts';
+import { injectOrbitsIntoCode, parseStems, type ParsedStem } from '../editor/stemParser.ts';
+import { orbitMixer } from './orbitMixer.ts';
+import { ensureCoreOfflineSamplePack, CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
+import { mountDexieBankToSuperdough } from './sampleBridge.ts';
+import { registerBuiltinDspSynths } from './builtinSynths.ts';
+
+export class StrudelAudioEngine {
+  private replInstance: StrudelRepl | null = null;
+  private initialized = false;
+  private scopeReady = false;
+  private parsedStems: ParsedStem[] = [];
+
+  async ensureScopeReady(): Promise<void> {
+    if (this.scopeReady) return;
+
+    await evalScope(
+      strudelCore,
+      strudelMini,
+      strudelTonal,
+      strudelWebaudio,
+      this.createControlBridgeScope(),
+    );
+    this.scopeReady = true;
+  }
+
+  /**
+   * Exposes live zero-re-eval `ref()` signals (`k1`..`k8` and `knob(name, fallback)`)
+   * directly into the Strudel evaluation scope.
+   */
+  private createControlBridgeScope(): Record<string, unknown> {
+    const bridge: Record<string, unknown> = {
+      knob: (name: string, fallback = 0.5) => ref(() => controlBus.getScaled(name, fallback)),
+    };
+    for (const desc of DEFAULT_KNOBS) {
+      bridge[desc.id] = ref(() => controlBus.getScaled(desc.id, desc.defaultValue));
+    }
+    return bridge;
+  }
+
+  async init(): Promise<void> {
+    if (this.initialized) {
+      const ac = getAudioContext();
+      if (ac.state === 'suspended') {
+        await ac.resume();
+      }
+      return;
+    }
+
+    await this.ensureScopeReady();
+    await initAudio();
+    const ac = getAudioContext();
+    if (ac.state === 'suspended') {
+      await ac.resume();
+    }
+
+    registerSynthSounds();
+    registerBuiltinDspSynths();
+
+    await ensureCoreOfflineSamplePack();
+    await mountDexieBankToSuperdough(CORE_OFFLINE_BANK_ID);
+
+    orbitMixer.ensureMasterTap();
+
+    this.replInstance = webaudioRepl({
+      transpiler,
+      onEvalError: (err: Error) => {
+        appStore.evalError.set(err?.message ?? String(err));
+      },
+      onToggle: (started: boolean) => {
+        if (started) {
+          appStore.transport.set('playing');
+        } else if (appStore.transport.value === 'playing') {
+          appStore.transport.set('stopped');
+        }
+      },
+    });
+
+    this.setBpm(appStore.bpm.value);
+    this.initialized = true;
+  }
+
+  async evaluate(code: string, autostart = true): Promise<boolean> {
+    await this.init();
+    if (!this.replInstance) return false;
+
+    const stems = parseStems(code, appStore.stems.value);
+    this.parsedStems = stems;
+    appStore.code.set(code);
+    appStore.stems.set(stems);
+
+    if (stems.length && !stems.some((s) => s.id === appStore.activeStemId.value)) {
+      appStore.activeStemId.set(stems[0].id);
+    }
+
+    for (const stem of stems) {
+      orbitMixer.ensureOrbitStrip(stem.orbit, stem.gain);
+      orbitMixer.setMuted(stem.orbit, stem.muted);
+      orbitMixer.setSolo(stem.orbit, stem.solo);
+    }
+
+    const instrumented = injectOrbitsIntoCode(code, stems);
+    appStore.evalError.set(null);
+
+    try {
+      await this.replInstance.evaluate(instrumented, autostart);
+      this.setBpm(appStore.bpm.value);
+      if (autostart) {
+        appStore.transport.set('playing');
+      }
+      return !this.replInstance.state.evalError;
+    } catch (err) {
+      appStore.evalError.set(err instanceof Error ? err.message : String(err));
+      return false;
+    }
+  }
+
+  async play(): Promise<void> {
+    await this.evaluate(appStore.code.value, true);
+  }
+
+  stop(): void {
+    this.replInstance?.stop();
+    appStore.transport.set('stopped');
+  }
+
+  pause(): void {
+    this.replInstance?.pause();
+    appStore.transport.set('paused');
+  }
+
+  setBpm(bpm: number): void {
+    const clamped = Math.max(40, Math.min(240, bpm));
+    appStore.bpm.set(clamped);
+    if (this.replInstance) {
+      // Standard 4/4: 1 cycle = 4 beats -> cps = bpm / 60 / 4
+      this.replInstance.setCps(clamped / 240);
+    }
+  }
+
+  getCycle(): number {
+    if (!this.replInstance || appStore.transport.value !== 'playing') return 0;
+    try {
+      return this.replInstance.scheduler.now();
+    } catch {
+      return 0;
+    }
+  }
+
+  getParsedStems(): ParsedStem[] {
+    return this.parsedStems;
+  }
+
+  getRegisteredBankNames(): string[] {
+    return [CORE_OFFLINE_BANK_ID];
+  }
+
+  getRegisteredCustomSynths(): Array<{ soundName: string; params: string[] }> {
+    return [{ soundName: 'acid303', params: ['lpf', 'resonance', 'decay', 'accent'] }];
+  }
+}
+
+export const strudelEngine = new StrudelAudioEngine();

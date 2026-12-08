@@ -1,0 +1,78 @@
+/*
+ * Dual-layout architecture:
+ * 1) Primary Desktop/Laptop 16:9 (1080p baseline, fluid vector scale to 1440p/4K)
+ * 2) Single vertical/narrow reconfiguration (matches vertical mockup)
+ */
+
+.groovebox-root {
+  display: grid;
+  inline-size: 100%;
+  block-size: 100dvh;
+  padding: 0.5rem;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas:
+    "transport transport"
+    "tft       rack"
+    "console   console";
+  overflow: clip;
+}
+
+.zone-transport {
+  grid-area: transport;
+  min-inline-size: 0;
+}
+
+.zone-tft {
+  grid-area: tft;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.zone-rack {
+  grid-area: rack;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.zone-console {
+  grid-area: console;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.zone-vnav {
+  display: none;
+  grid-area: vnav;
+}
+
+/* Single alternative layout: narrow or portrait orientation */
+@media (max-width: 1024px), (max-aspect-ratio: 11/10) {
+  :root {
+    font-size: clamp(12px, 2.2vw, 16px);
+  }
+
+  .groovebox-root {
+    block-size: auto;
+    min-block-size: 100dvh;
+    overflow: visible;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(20rem, 1fr) auto;
+    grid-template-areas:
+      "transport"
+      "tft"
+      "rack"
+      "console"
+      "vnav";
+    padding-block-end: 3.5rem;
+  }
+
+  .zone-vnav {
+    display: grid;
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 30;
+  }
+}

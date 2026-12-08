@@ -1,0 +1,191 @@
+@import "tailwindcss";
+
+@theme {
+  --color-chassis-950: #090c11;
+  --color-chassis-900: #11161f;
+  --color-chassis-850: #161c27;
+  --color-chassis-800: #1d2432;
+  --color-chassis-700: #2a3345;
+  --color-bezel-600: #384357;
+
+  --color-led-cyan: #22d3ee;
+  --color-led-amber: #f59e0b;
+  --color-led-emerald: #10b981;
+  --color-led-rose: #f43f5e;
+  --color-led-violet: #a78bfa;
+
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  /* Base 1920x1080 -> 1rem = 16px, proportionally scaled for 1366x768..4K */
+  font-size: clamp(11px, min(0.8333vw, 1.4815vh), 24px);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  font-family: var(--font-sans);
+  background: radial-gradient(circle at 50% 0%, #171e2b 0%, #090c11 72%);
+}
+
+canvas,
+svg {
+  display: block;
+}
+
+/* Hardware panel chrome */
+.hw-panel {
+  background: linear-gradient(180deg, #171d28 0%, #10151e 100%);
+  border: 1px solid #2a3345;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.hw-bezel {
+  background: #070a10;
+  border: 1px solid #263043;
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hw-btn {
+  background: linear-gradient(180deg, #252e40 0%, #181f2c 100%);
+  border: 1px solid #354158;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 80ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.hw-btn:hover:not(:disabled) {
+  border-color: #4b5c7a;
+}
+
+.hw-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Native <dialog> modern best practices */
+dialog {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: auto;
+  max-inline-size: min(46rem, 94dvw);
+  max-block-size: 88dvh;
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(5, 8, 13, 0.78);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Brand-consistent native range slider with LED progress fill */
+input[type="range"].hw-slider {
+  --slider-track-size: 0.375rem;
+  --slider-thumb-size: 1rem;
+  --slider-track-color: #1f2736;
+  --slider-fill-color: var(--color-led-cyan);
+  --slider-thumb-color: #e2e8f0;
+  --attr-min: attr(min type(<number>), 0);
+  --attr-max: attr(max type(<number>), 100);
+  --control-value: attr(value type(<number>), 50);
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  input[type="range"].hw-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+        (var(--attr-max) - var(--attr-min)) * 100%
+    );
+  }
+}
+
+input[type="range"].hw-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--slider-fill-color) 0% var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress) 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+input[type="range"].hw-slider::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border-radius: 0.25rem;
+  background: linear-gradient(180deg, #f8fafc 0%, #94a3b8 100%);
+  border: 1px solid #0f172a;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--slider-fill-color) 65%, transparent);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+}
+
+input[type="range"].hw-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-track-color);
+}
+
+input[type="range"].hw-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-fill-color);
+}
+
+input[type="range"].hw-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border-radius: 0.25rem;
+  border: 1px solid #0f172a;
+  background: linear-gradient(180deg, #f8fafc 0%, #94a3b8 100%);
+}
+
+input[type="range"].hw-slider:focus-visible {
+  outline: 2px solid var(--slider-fill-color);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* Subtle custom scrollbars for code/log areas */
+.hw-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0d121a;
+}
