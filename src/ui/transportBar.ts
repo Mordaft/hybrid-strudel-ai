@@ -3,12 +3,17 @@ import { strudelEngine } from '../audio/strudelEngine.ts';
 import { audioBufferCache } from '../storage/audioBufferCache.ts';
 import { sampleBankManager } from '../storage/sampleBankManager.ts';
 import { pluginRegistry } from '../plugins/pluginRegistry.ts';
+import { midiEngine } from '../midi/midiEngine.ts';
+import { masterRecorder } from '../audio/masterRecorder.ts';
 
 export interface TransportBarCallbacks {
   onPlay: () => void;
   onStop: () => void;
   onPause: () => void;
   onOpenLibrary: (tab?: 'samples' | 'workspace' | 'plugins') => void;
+  onOpenMidi: () => void;
+  onOpenProjectsRec: () => void;
+  onToggleRec: () => void;
   onWorkspaceBadgeClick: () => void;
   onOpenSettings: () => void;
 }
@@ -129,11 +134,29 @@ export function mountTransportBar(
       </button>
       <button
         type="button"
+        data-open-midi
+        class="hw-btn px-1.5 sm:px-2 py-0.5 rounded text-amber-300 border-amber-500/35 shrink-0"
+        title="Web MIDI Universal, Perfiles Comunitarios y MIDI Learn"
+      >MIDI</button>
+      <button
+        type="button"
+        data-rec-btn
+        class="hidden md:inline-flex items-center gap-1 hw-btn px-2 py-0.5 rounded text-rose-300 border-rose-500/35 shrink-0"
+        title="Grabar salida Master (.WAV / .WEBM)"
+      >● REC</button>
+      <button
+        type="button"
+        data-open-projects
+        class="hidden xl:inline-flex hw-btn px-2 py-0.5 rounded text-slate-200 shrink-0"
+        title="Proyectos locales (Dexie) y Exportación Audio"
+      >PROJ</button>
+      <button
+        type="button"
         data-ws-badge
         class="hidden hw-btn px-1.5 py-0.5 rounded bg-indigo-500/15 border-indigo-400/40 text-indigo-200 truncate max-w-[9rem]"
         title="Gestionar o reconectar Workspace local"
       >WS: LOCAL</button>
-      <span data-ai-pill class="px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[8rem] sm:max-w-[14rem]">OPENAI-COMPAT READY</span>
+      <span data-ai-pill class="px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[6.5rem] sm:max-w-[13rem]">OPENAI-COMPAT READY</span>
     </div>
 
     <!-- Order 3 on <lg (Row 1 right), Order 5 on lg+ (Row 1 far right) -->
@@ -156,6 +179,9 @@ export function mountTransportBar(
   const ramBarEl = container.querySelector<HTMLElement>('[data-ram-bar]')!;
   const masterMeterEl = container.querySelector<HTMLElement>('[data-master-meter]')!;
   const openLibBtn = container.querySelector<HTMLButtonElement>('[data-open-library]')!;
+  const openMidiBtn = container.querySelector<HTMLButtonElement>('[data-open-midi]')!;
+  const recBtn = container.querySelector<HTMLButtonElement>('[data-rec-btn]')!;
+  const openProjBtn = container.querySelector<HTMLButtonElement>('[data-open-projects]')!;
   const libCountEl = container.querySelector<HTMLElement>('[data-lib-count]')!;
   const wsBadgeEl = container.querySelector<HTMLButtonElement>('[data-ws-badge]')!;
   const aiPill = container.querySelector<HTMLElement>('[data-ai-pill]')!;
@@ -164,7 +190,33 @@ export function mountTransportBar(
   stopBtn.addEventListener('click', callbacks.onStop);
   pauseBtn.addEventListener('click', callbacks.onPause);
   openLibBtn.addEventListener('click', () => callbacks.onOpenLibrary('samples'));
+  openMidiBtn.addEventListener('click', callbacks.onOpenMidi);
+  recBtn.addEventListener('click', callbacks.onToggleRec);
+  openProjBtn.addEventListener('click', callbacks.onOpenProjectsRec);
   wsBadgeEl.addEventListener('click', callbacks.onWorkspaceBadgeClick);
+
+  midiEngine.state.subscribe((st) => {
+    if (st.learnTargetId) {
+      openMidiBtn.textContent = 'LEARN...';
+      openMidiBtn.className = 'hw-btn px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/25 border-amber-400 text-amber-200 font-bold animate-pulse shrink-0';
+    } else if (st.inputs.length > 0) {
+      openMidiBtn.textContent = `MIDI (${st.inputs.length})`;
+      openMidiBtn.className = 'hw-btn px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/20 border-emerald-400/60 text-emerald-300 shrink-0';
+    } else {
+      openMidiBtn.textContent = 'MIDI';
+      openMidiBtn.className = 'hw-btn px-1.5 sm:px-2 py-0.5 rounded text-amber-300 border-amber-500/35 shrink-0';
+    }
+  }, true);
+
+  masterRecorder.state.subscribe((st) => {
+    if (st.recording) {
+      recBtn.textContent = `■ ${String(Math.floor(st.elapsedSec / 60)).padStart(2, '0')}:${String(st.elapsedSec % 60).padStart(2, '0')}`;
+      recBtn.className = 'hidden md:inline-flex items-center gap-1 hw-btn px-2 py-0.5 rounded bg-rose-500/25 border-rose-400 text-rose-200 font-bold animate-pulse shrink-0';
+    } else {
+      recBtn.textContent = '● REC';
+      recBtn.className = 'hidden md:inline-flex items-center gap-1 hw-btn px-2 py-0.5 rounded text-rose-300 border-rose-500/35 shrink-0';
+    }
+  }, true);
 
   const updateLibBadge = () => {
     const bankCount = Math.max(1, sampleBankManager.banks.value.length);
@@ -270,12 +322,12 @@ export function mountTransportBar(
     const isError = cfg.status === 'error';
     const isGen = cfg.status === 'generating';
     aiPill.className = isError
-      ? 'px-1.5 sm:px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 truncate max-w-[8rem] sm:max-w-[14rem]'
+      ? 'px-1.5 sm:px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 truncate max-w-[6.5rem] sm:max-w-[13rem]'
       : isGen
-        ? 'px-1.5 sm:px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 truncate max-w-[8rem] sm:max-w-[14rem] animate-pulse'
+        ? 'px-1.5 sm:px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 truncate max-w-[6.5rem] sm:max-w-[13rem] animate-pulse'
         : isFallback
-          ? 'px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 truncate max-w-[8rem] sm:max-w-[14rem]'
-          : 'px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[8rem] sm:max-w-[14rem]';
+          ? 'px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 truncate max-w-[6.5rem] sm:max-w-[13rem]'
+          : 'px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[6.5rem] sm:max-w-[13rem]';
   }, true);
 
   appStore.telemetry.subscribe((t) => {

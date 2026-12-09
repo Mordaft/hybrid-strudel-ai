@@ -89,6 +89,10 @@ export class ControlBus {
     return this.descriptors.has(key) || this.named.has(key);
   }
 
+  entries(): IterableIterator<[string, number]> {
+    return this.named.entries();
+  }
+
   getNormalized(id: KnobId): number {
     const desc = this.descriptors.get(id);
     return desc ? this.normalized[desc.index] : 0;

@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://strudel-ai.local/schemas/midi-profile.schema.json",
+  "title": "STRUDEL AI Community Web MIDI Controller Profile",
+  "description": "Declarative hardware controller profile supporting Plug & Play auto-detection, 7/14-bit CC, relative encoders, notes, pitchbend, DSP plugin targets, and LED feedback.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "manufacturer",
+    "model",
+    "version",
+    "matchers",
+    "mappings"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
+      "description": "Unique lowercase slug identifier (e.g. 'm-vave-smk-25')."
+    },
+    "manufacturer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 600,
+      "description": "Setup notes such as required hardware preset bank or DAW mode."
+    },
+    "matchers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceNamePatterns"],
+      "properties": {
+        "deviceNamePatterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1
+        },
+        "manufacturerPatterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "noteInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "channel": {
+          "oneOf": [
+            { "const": "any" },
+            { "type": "integer", "minimum": 1, "maximum": 16 }
+          ]
+        },
+        "quantizeToKey": { "type": "boolean" }
+      }
+    },
+    "mappings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "input", "targetId"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "input": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "channel"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["cc", "cc14", "note", "pitchbend"]
+              },
+              "channel": {
+                "oneOf": [
+                  { "const": "any" },
+                  { "type": "integer", "minimum": 1, "maximum": 16 }
+                ]
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "ccLsb": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127,
+                "description": "Optional LSB CC number for 14-bit CC pairs (typically number + 32)."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "absolute",
+                  "rel-twos-comp",
+                  "rel-binary-offset",
+                  "rel-sign-bit",
+                  "toggle",
+                  "momentary"
+                ]
+              },
+              "sensitivity": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 0.25
+              }
+            }
+          },
+          "targetId": {
+            "type": "string",
+            "minLength": 2,
+            "description": "Normalized STRUDEL AI target ID (e.g. 'knob.k1', 'stem.1.gain', 'fx.roll-16', 'dsp.supersaw.detune')."
+          },
+          "transform": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "min": { "type": "number", "minimum": 0, "maximum": 1 },
+              "max": { "type": "number", "minimum": 0, "maximum": 1 },
+              "curve": {
+                "type": "string",
+                "enum": ["linear", "log", "exp"]
+              },
+              "invert": { "type": "boolean" }
+            }
+          },
+          "ledFeedback": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "type": { "type": "string", "enum": ["cc", "note"] },
+              "channel": { "type": "integer", "minimum": 1, "maximum": 16 },
+              "number": { "type": "integer", "minimum": 0, "maximum": 127 },
+              "onValue": { "type": "integer", "minimum": 0, "maximum": 127 },
+              "offValue": { "type": "integer", "minimum": 0, "maximum": 127 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

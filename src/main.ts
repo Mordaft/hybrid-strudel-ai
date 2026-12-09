@@ -22,8 +22,12 @@ import {
 } from './tft/fmState.ts';
 import { ensureCoreOfflineSamplePack } from './storage/audioBufferCache.ts';
 import { sampleBankManager } from './storage/sampleBankManager.ts';
+import { projectManager } from './storage/projectManager.ts';
 import { pluginRegistry } from './plugins/pluginRegistry.ts';
 import { workspaceManager } from './workspace/workspaceManager.ts';
+import { masterRecorder } from './audio/masterRecorder.ts';
+import { midiEngine } from './midi/midiEngine.ts';
+import { midiTargetRegistry } from './midi/targetRegistry.ts';
 import { generateAlgorithmicBlock } from './ai/algoMutator.ts';
 import { diagnoseConnectionError, generateValidatedBlock } from './ai/openaiClient.ts';
 import { webllmClient } from './ai/webllmClient.ts';
@@ -32,6 +36,8 @@ import { mountTransportBar } from './ui/transportBar.ts';
 import { mountSettingsDialog } from './ui/settingsDialog.ts';
 import { mountStudioLibraryDialog } from './ui/studioLibraryDialog.ts';
 import { mountAiPromptBar } from './ui/aiPromptBar.ts';
+import { mountMidiDialog } from './ui/midiDialog.ts';
+import { mountProjectRecorderDialog } from './ui/projectRecorderDialog.ts';
 
 function bootstrap(): void {
   const root = document.getElementById('app');
@@ -40,6 +46,8 @@ function bootstrap(): void {
   void ensureCoreOfflineSamplePack().then(() => sampleBankManager.refresh());
   void pluginRegistry.restoreFromDexie();
   void workspaceManager.checkSavedHandleOnBoot();
+  void midiEngine.initCatalog();
+  void projectManager.refresh();
   appStore.stems.set(parseStems(appStore.code.value));
 
   root.innerHTML = `
@@ -64,8 +72,29 @@ function bootstrap(): void {
       <button type="button" data-jump=".zone-console" class="py-2.5 text-slate-300 border-r border-chassis-700">CODE</button>
       <button type="button" data-jump="[data-ai-prompt]" class="py-2.5 text-slate-300 border-r border-chassis-700">AI</button>
       <button type="button" data-jump=".zone-rack" class="py-2.5 text-slate-300 border-r border-chassis-700">MIXER</button>
-      <button type="button" data-open-settings class="py-2.5 text-amber-300">MIDI / AI</button>
+      <button type="button" data-open-midi-nav class="py-2.5 text-amber-300">MIDI</button>
     </nav>
+
+    <!-- FLOATING MIDI MAP LEARN OVERLAY BANNER -->
+    <div
+      data-midi-map-overlay
+      class="hidden fixed inset-x-4 top-3 z-50 hw-panel border-amber-400/80 rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs shadow-2xl"
+    >
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded bg-amber-500/25 border border-amber-400 text-amber-200 font-bold">MIDI MAP</span>
+        <span data-midi-overlay-msg class="text-slate-200 truncate">
+          Selecciona un control rápido para asignar por MIDI Learn y mueve tu controlador...
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+        <button type="button" data-quick-learn="knob.k1" class="hw-btn px-2 py-1 rounded text-cyan-200">K1</button>
+        <button type="button" data-quick-learn="knob.k5" class="hw-btn px-2 py-1 rounded text-amber-200">K5 CUTOFF</button>
+        <button type="button" data-quick-learn="stem.1.gain" class="hw-btn px-2 py-1 rounded text-cyan-200">FADER 1</button>
+        <button type="button" data-quick-learn="fx.roll-16" class="hw-btn px-2 py-1 rounded text-indigo-200">ROLL 1/16</button>
+        <button type="button" data-quick-learn="ai.mutate" class="hw-btn px-2 py-1 rounded text-emerald-200">AI MUTATE</button>
+        <button type="button" data-close-midi-overlay class="hw-btn px-2.5 py-1 rounded text-rose-300 font-bold">SALIR</button>
+      </div>
+    </div>
   `;
 
   const settingsDialog = mountSettingsDialog(document.body);
@@ -142,11 +171,75 @@ function bootstrap(): void {
     },
   });
 
+  const midiOverlayEl = root.querySelector<HTMLElement>('[data-midi-map-overlay]')!;
+  const midiOverlayMsgEl = root.querySelector<HTMLElement>('[data-midi-overlay-msg]')!;
+
+  const toggleMidiOverlay = (enabled: boolean) => {
+    midiOverlayEl.classList.toggle('hidden', !enabled);
+    if (!enabled) {
+      midiEngine.cancelLearn();
+    }
+  };
+
+  for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-quick-learn]')) {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.quickLearn!;
+      midiEngine.startLearn(targetId);
+      midiOverlayMsgEl.textContent = `Esperando entrada MIDI para asignar → ${targetId}...`;
+    });
+  }
+  root.querySelector('[data-close-midi-overlay]')?.addEventListener('click', () => {
+    toggleMidiOverlay(false);
+  });
+
+  midiEngine.state.subscribe((st) => {
+    if (!midiOverlayEl.classList.contains('hidden')) {
+      midiOverlayMsgEl.textContent = st.statusMessage;
+    }
+  });
+
+  const midiDialog = mountMidiDialog(document.body, {
+    onToggleMapOverlay: (enabled) => toggleMidiOverlay(enabled),
+    onStatusNotice: (message) => promptBar.setNote(message),
+  });
+
+  const projectRecorderDialog = mountProjectRecorderDialog(document.body, {
+    getCode: () => codeConsole.getCode(),
+    onLoadProject: (proj) => {
+      strudelEngine.setBpm(proj.bpm);
+      appStore.key.set(proj.key);
+      appStore.swing.set(proj.swing);
+      projectManager.applyProjectKnobs(proj);
+      codeConsole.setCode(proj.code);
+      promptBar.setNote(`Proyecto "${proj.name}" restaurado desde Dexie.`);
+      if (appStore.transport.value === 'playing') {
+        void strudelEngine.evaluate(proj.code, true);
+      }
+    },
+    onStatusNotice: (message) => promptBar.setNote(message),
+  });
+
   const transportBar = mountTransportBar(transportHost, {
     onPlay: () => void evaluateCode(codeConsole.getCode()),
     onStop: () => strudelEngine.stop(),
     onPause: () => strudelEngine.pause(),
     onOpenLibrary: (tab) => studioLibrary.open(tab),
+    onOpenMidi: () => midiDialog.open(),
+    onOpenProjectsRec: () => projectRecorderDialog.open(),
+    onToggleRec: () => {
+      if (masterRecorder.state.value.recording) {
+        void masterRecorder.stop().then((rec) => {
+          if (rec) {
+            promptBar.setNote(`Grabación Master lista: ${rec.filename}.`);
+            projectRecorderDialog.open();
+          }
+        });
+      } else {
+        void masterRecorder.start().then(() => {
+          promptBar.setNote('Grabando salida Master en .WAV (16-bit PCM)...');
+        });
+      }
+    },
     onWorkspaceBadgeClick: () => {
       if (workspaceManager.state.value.mode === 'needs-permission') {
         void workspaceManager.reconnectSavedFolder().then((ok) => {
@@ -464,7 +557,39 @@ function bootstrap(): void {
     refreshCachedFmSnapshot();
   });
 
-  root.querySelector('[data-open-settings]')?.addEventListener('click', () => settingsDialog.showModal());
+  // Bind Web MIDI Target Registry host actions (Transport, BPM Tap, AI triggers)
+  const midiTapTimes: number[] = [];
+  midiTargetRegistry.bindHostActions({
+    onPlay: () => void evaluateCode(codeConsole.getCode()),
+    onStop: () => strudelEngine.stop(),
+    onPause: () => strudelEngine.pause(),
+    onTapTempo: () => {
+      const now = performance.now();
+      if (midiTapTimes.length && now - midiTapTimes[midiTapTimes.length - 1] > 2000) {
+        midiTapTimes.length = 0;
+      }
+      midiTapTimes.push(now);
+      if (midiTapTimes.length > 4) midiTapTimes.shift();
+      if (midiTapTimes.length >= 2) {
+        const avg = (midiTapTimes[midiTapTimes.length - 1] - midiTapTimes[0]) / (midiTapTimes.length - 1);
+        strudelEngine.setBpm(Math.round(60000 / avg));
+      }
+    },
+    onSetBpm: (bpm) => strudelEngine.setBpm(bpm),
+    onAiMutate: () => void runAiAction('mutate'),
+    onAiGenerate: () => void runAiAction('generate'),
+  });
+
+  // Periodic debounced autosave draft into Dexie
+  let autosaveTimer: number | undefined;
+  appStore.code.subscribe((code) => {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(() => {
+      void projectManager.saveAutosave(code);
+    }, 1500);
+  });
+
+  root.querySelector('[data-open-midi-nav]')?.addEventListener('click', () => midiDialog.open());
   for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
     btn.addEventListener('click', () => {
       const target = document.querySelector(btn.dataset.jump!);

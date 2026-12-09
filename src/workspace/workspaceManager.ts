@@ -11,6 +11,7 @@ import {
 } from '../storage/sampleBankManager.ts';
 import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 import { EXAMPLE_PLUGIN_TEMPLATES } from '../plugins/examplePlugins.ts';
+import { midiProfileStore } from '../midi/profileStore.ts';
 
 export interface WorkspacePresetEntry {
   name: string;
@@ -326,6 +327,21 @@ export class WorkspaceManager {
       }
     }
 
+    // 4. Scan `midi-profiles/` (*.midi-profile.json or *.json)
+    const midiDir = topEntries.get('midi-profiles');
+    if (midiDir && midiDir.kind === 'directory') {
+      for await (const [fileName, fileHandle] of midiDir.entries()) {
+        if (fileName.startsWith('.') || fileHandle.kind !== 'file') continue;
+        if (!/\.json$/i.test(fileName)) continue;
+        try {
+          const text = await (await fileHandle.getFile()).text();
+          await midiProfileStore.importProfileJson(text, 'workspace');
+        } catch {
+          // Ignore invalid JSON files in midi-profiles folder
+        }
+      }
+    }
+
     appStore.workspaceName.set(rootDir.name);
 
     const nextState: WorkspaceState = {
@@ -475,6 +491,13 @@ export class WorkspaceManager {
           filename: file.name,
           ...parsePresetMetadataHeader(text),
         });
+      } else if (top === 'midi-profiles' && /\.json$/i.test(file.name)) {
+        try {
+          const text = await file.text();
+          await midiProfileStore.importProfileJson(text, 'workspace');
+        } catch {
+          // Ignore malformed midi profile
+        }
       }
     }
 

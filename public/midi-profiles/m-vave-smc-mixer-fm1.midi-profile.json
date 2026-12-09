@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "m-vave-smc-mixer-fm1",
+  "manufacturer": "M-VAVE",
+  "model": "SMC-Mixer / FM-1 Groove Controller",
+  "author": "Strudel AI Community",
+  "version": "1.0.0",
+  "notes": "Modo CC/DAW estándar. 8 knobs superiores mapeados a Macros K1-K8 (CC 16-23), 4 faders principales a los Orbits 1-4 (CC 0-3), botones Mute/Solo con feedback LED y transporte dedicado.",
+  "matchers": {
+    "deviceNamePatterns": ["SMC-Mixer", "SMC.*MIX", "M-VAVE.*FM-1", "SINCO.*MIX"]
+  },
+  "mappings": [
+    { "id": "k1", "label": "Enc 1 -> K1 MORPH", "input": { "type": "cc", "channel": "any", "number": 16, "mode": "absolute" }, "targetId": "knob.k1" },
+    { "id": "k2", "label": "Enc 2 -> K2 TIMBRE", "input": { "type": "cc", "channel": "any", "number": 17, "mode": "absolute" }, "targetId": "knob.k2" },
+    { "id": "k3", "label": "Enc 3 -> K3 FM DEPTH", "input": { "type": "cc", "channel": "any", "number": 18, "mode": "absolute" }, "targetId": "knob.k3" },
+    { "id": "k4", "label": "Enc 4 -> K4 DECAY", "input": { "type": "cc", "channel": "any", "number": 19, "mode": "absolute" }, "targetId": "knob.k4" },
+    { "id": "k5", "label": "Enc 5 -> K5 CUTOFF", "input": { "type": "cc", "channel": "any", "number": 20, "mode": "absolute" }, "targetId": "knob.k5" },
+    { "id": "k6", "label": "Enc 6 -> K6 RESO", "input": { "type": "cc", "channel": "any", "number": 21, "mode": "absolute" }, "targetId": "knob.k6" },
+    { "id": "k7", "label": "Enc 7 -> K7 REVERB", "input": { "type": "cc", "channel": "any", "number": 22, "mode": "absolute" }, "targetId": "knob.k7" },
+    { "id": "k8", "label": "Enc 8 -> K8 DELAY", "input": { "type": "cc", "channel": "any", "number": 23, "mode": "absolute" }, "targetId": "knob.k8" },
+    { "id": "f1", "label": "Fader 1 -> Stem 1 Gain", "input": { "type": "cc", "channel": "any", "number": 0, "mode": "absolute" }, "targetId": "stem.1.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f2", "label": "Fader 2 -> Stem 2 Gain", "input": { "type": "cc", "channel": "any", "number": 1, "mode": "absolute" }, "targetId": "stem.2.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f3", "label": "Fader 3 -> Stem 3 Gain", "input": { "type": "cc", "channel": "any", "number": 2, "mode": "absolute" }, "targetId": "stem.3.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f4", "label": "Fader 4 -> Stem 4 Gain", "input": { "type": "cc", "channel": "any", "number": 3, "mode": "absolute" }, "targetId": "stem.4.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "m1", "label": "Mute 1 -> Stem 1 Mute", "input": { "type": "cc", "channel": "any", "number": 48, "mode": "toggle" }, "targetId": "stem.1.mute", "ledFeedback": { "enabled": true, "type": "cc", "channel": 1, "number": 48, "onValue": 127, "offValue": 0 } },
+    { "id": "m2", "label": "Mute 2 -> Stem 2 Mute", "input": { "type": "cc", "channel": "any", "number": 49, "mode": "toggle" }, "targetId": "stem.2.mute", "ledFeedback": { "enabled": true, "type": "cc", "channel": 1, "number": 49, "onValue": 127, "offValue": 0 } },
+    { "id": "m3", "label": "Mute 3 -> Stem 3 Mute", "input": { "type": "cc", "channel": "any", "number": 50, "mode": "toggle" }, "targetId": "stem.3.mute", "ledFeedback": { "enabled": true, "type": "cc", "channel": 1, "number": 50, "onValue": 127, "offValue": 0 } },
+    { "id": "m4", "label": "Mute 4 -> Stem 4 Mute", "input": { "type": "cc", "channel": "any", "number": 51, "mode": "toggle" }, "targetId": "stem.4.mute", "ledFeedback": { "enabled": true, "type": "cc", "channel": 1, "number": 51, "onValue": 127, "offValue": 0 } },
+    { "id": "play", "label": "Play -> Transport Play", "input": { "type": "cc", "channel": "any", "number": 115, "mode": "toggle" }, "targetId": "transport.play" },
+    { "id": "stop", "label": "Stop -> Transport Stop", "input": { "type": "cc", "channel": "any", "number": 116, "mode": "toggle" }, "targetId": "transport.stop" },
+    { "id": "roll", "label": "Rec -> ROLL 1/16", "input": { "type": "cc", "channel": "any", "number": 117, "mode": "momentary" }, "targetId": "fx.roll-16" }
+  ]
+}

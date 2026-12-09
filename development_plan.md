@@ -367,10 +367,10 @@ export interface VisualCartridgePlugin {
 - **Verificación:** Pedir a la IA patrones usando tanto bancos estándar como un banco local y un plugin DSP custom, sin romper jamás el audio ni persistir claves sensibles.
 
 ### Fase 6 — Modelo Genérico Web MIDI, Perfiles Comunitarios, PWA Offline y Exportación (Semanas 13–14)
-- [ ] Implementar `midiEngine.ts` + `targetRegistry.ts` (CC abs/rel, 14-bit, Note toggle/momentary, PitchBend, Note Input en escala, feedback LED y soporte automático de parámetros de plugins DSP).
-- [ ] Definir `schemas/midi-profile.schema.json` + `profileSchema.ts` y crear el **catálogo inicial de perfiles preconfigurados** en `public/midi-profiles/` (M-VAVE SMK-25, M-VAVE SMC-Mixer/FM-1, Akai MPK Mini, Arturia MiniLab, LaunchControl XL y plantilla genérica) con autodetección por `matchers` y resolución en 3 niveles (Overrides Usuario → Catálogo Comunitario → MIDI Learn).
-- [ ] Implementar overlay **`MIDI MAP` (Learn)** + inspector de mapeos (curva, rango, inversión, restaurar perfil base) + **Exportar para la comunidad / Importar `.midi-profile.json`** (Dexie y `workspace/midi-profiles/`) + guía `CONTRIBUTING_MIDI.md`.
-- [ ] Gestión completa de proyectos (Dexie + guardado directo a `workspace/presets/`), grabación Master a `.wav`/`.webm` y auditoría final PWA en modo avión real.
+- [x] Implementar `midiEngine.ts` + `targetRegistry.ts` (CC abs/rel, 14-bit, Note toggle/momentary, PitchBend, Note Input en escala, feedback LED y soporte automático de parámetros de plugins DSP).
+- [x] Definir `schemas/midi-profile.schema.json` + `profileSchema.ts` y crear el **catálogo inicial de perfiles preconfigurados** en `public/midi-profiles/` (M-VAVE SMK-25, M-VAVE SMC-Mixer/FM-1, Akai MPK Mini, Arturia MiniLab, LaunchControl XL y plantilla genérica) con autodetección por `matchers` y resolución en 3 niveles (Overrides Usuario → Catálogo Comunitario → MIDI Learn).
+- [x] Implementar overlay **`MIDI MAP` (Learn)** + inspector de mapeos (curva, rango, inversión, restaurar perfil base) + **Exportar para la comunidad / Importar `.midi-profile.json`** (Dexie y `workspace/midi-profiles/`) + guía `CONTRIBUTING_MIDI.md`.
+- [x] Gestión completa de proyectos (Dexie + guardado directo a `workspace/presets/`), grabación Master a `.wav`/`.webm` y auditoría final PWA en modo avión real.
 - **Verificación:** Conectar un controlador catalogado y verlo auto-mapearse Plug & Play; ajustar un control con MIDI Learn como override, exportar un `.midi-profile.json` validado por schema y verificar la PWA 100% operativa offline.
 
 ---

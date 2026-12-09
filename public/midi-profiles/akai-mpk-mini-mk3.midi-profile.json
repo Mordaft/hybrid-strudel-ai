@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "akai-mpk-mini-mk3",
+  "manufacturer": "Akai Professional",
+  "model": "MPK mini Mk3 / Play",
+  "author": "Strudel AI Community",
+  "version": "1.0.0",
+  "notes": "Programa 1 de fábrica. K1-K8 (CC 70-77) controlan los 8 Macros; Bank A Pads (Notas 36-43 en Canal 10) disparan Transporte, Mute, Roll 1/16, Stutter 1/32 y AI Mutate.",
+  "matchers": {
+    "deviceNamePatterns": ["MPK mini", "MPKmini", "AKAI.*MPK"]
+  },
+  "noteInput": {
+    "enabled": true,
+    "channel": 1,
+    "quantizeToKey": true
+  },
+  "mappings": [
+    { "id": "k1", "label": "K1 (CC70) -> MORPH", "input": { "type": "cc", "channel": "any", "number": 70, "mode": "absolute" }, "targetId": "knob.k1" },
+    { "id": "k2", "label": "K2 (CC71) -> TIMBRE", "input": { "type": "cc", "channel": "any", "number": 71, "mode": "absolute" }, "targetId": "knob.k2" },
+    { "id": "k3", "label": "K3 (CC72) -> FM DEPTH", "input": { "type": "cc", "channel": "any", "number": 72, "mode": "absolute" }, "targetId": "knob.k3" },
+    { "id": "k4", "label": "K4 (CC73) -> DECAY", "input": { "type": "cc", "channel": "any", "number": 73, "mode": "absolute" }, "targetId": "knob.k4" },
+    { "id": "k5", "label": "K5 (CC74) -> CUTOFF", "input": { "type": "cc", "channel": "any", "number": 74, "mode": "absolute" }, "targetId": "knob.k5" },
+    { "id": "k6", "label": "K6 (CC75) -> RESO", "input": { "type": "cc", "channel": "any", "number": 75, "mode": "absolute" }, "targetId": "knob.k6" },
+    { "id": "k7", "label": "K7 (CC76) -> REVERB", "input": { "type": "cc", "channel": "any", "number": 76, "mode": "absolute" }, "targetId": "knob.k7" },
+    { "id": "k8", "label": "K8 (CC77) -> DELAY", "input": { "type": "cc", "channel": "any", "number": 77, "mode": "absolute" }, "targetId": "knob.k8" },
+    { "id": "pb", "label": "Joystick X -> Cutoff Fine", "input": { "type": "pitchbend", "channel": "any", "mode": "absolute" }, "targetId": "knob.k5" },
+    { "id": "p1", "label": "Pad 1 -> Play", "input": { "type": "note", "channel": 10, "number": 36, "mode": "toggle" }, "targetId": "transport.play" },
+    { "id": "p2", "label": "Pad 2 -> Stop", "input": { "type": "note", "channel": 10, "number": 37, "mode": "toggle" }, "targetId": "transport.stop" },
+    { "id": "p3", "label": "Pad 3 -> Mute Stem 1", "input": { "type": "note", "channel": 10, "number": 38, "mode": "toggle" }, "targetId": "stem.1.mute" },
+    { "id": "p4", "label": "Pad 4 -> Mute Stem 2", "input": { "type": "note", "channel": 10, "number": 39, "mode": "toggle" }, "targetId": "stem.2.mute" },
+    { "id": "p5", "label": "Pad 5 -> ROLL 1/16", "input": { "type": "note", "channel": 10, "number": 40, "mode": "momentary" }, "targetId": "fx.roll-16" },
+    { "id": "p6", "label": "Pad 6 -> STUTTER 1/32", "input": { "type": "note", "channel": 10, "number": 41, "mode": "momentary" }, "targetId": "fx.stutter-32" },
+    { "id": "p7", "label": "Pad 7 -> TRIP 1/24", "input": { "type": "note", "channel": 10, "number": 42, "mode": "momentary" }, "targetId": "fx.stutter-24" },
+    { "id": "p8", "label": "Pad 8 -> AI Mutate", "input": { "type": "note", "channel": 10, "number": 43, "mode": "toggle" }, "targetId": "ai.mutate" }
+  ]
+}
