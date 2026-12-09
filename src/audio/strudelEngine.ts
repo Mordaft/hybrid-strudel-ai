@@ -17,9 +17,11 @@ import { injectOrbitsIntoCode, parseStems, type ParsedStem } from '../editor/ste
 import { orbitMixer } from './orbitMixer.ts';
 import { dspTelemetry } from './dspTelemetry.ts';
 import { punchInFx } from './punchInFx.ts';
-import { ensureCoreOfflineSamplePack, CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
-import { mountDexieBankToSuperdough } from './sampleBridge.ts';
+import { ensureCoreOfflineSamplePack } from '../storage/audioBufferCache.ts';
+import { sampleBankManager } from '../storage/sampleBankManager.ts';
+import { mountAllDexieBanks } from './sampleBridge.ts';
 import { registerBuiltinDspSynths } from './builtinSynths.ts';
+import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 import { createFmMatrixControlScope } from '../tft/fmState.ts';
 import { evaluatePatternStepMask16 } from '../tft/stepSequencer.ts';
 
@@ -78,7 +80,9 @@ export class StrudelAudioEngine {
     registerBuiltinDspSynths();
 
     await ensureCoreOfflineSamplePack();
-    await mountDexieBankToSuperdough(CORE_OFFLINE_BANK_ID);
+    await sampleBankManager.refresh();
+    await mountAllDexieBanks();
+    await pluginRegistry.restoreFromDexie();
 
     orbitMixer.ensureMasterTap();
     await punchInFx.attach(ac, getSuperdoughAudioController());
@@ -180,11 +184,14 @@ export class StrudelAudioEngine {
   }
 
   getRegisteredBankNames(): string[] {
-    return [CORE_OFFLINE_BANK_ID];
+    return sampleBankManager.getBankIds();
   }
 
   getRegisteredCustomSynths(): Array<{ soundName: string; params: string[] }> {
-    return [{ soundName: 'acid303', params: ['lpf', 'resonance', 'decay', 'accent'] }];
+    return pluginRegistry.getActiveDspSynthSummaries().map((s) => ({
+      soundName: s.soundName,
+      params: s.params.map((p) => p.id),
+    }));
   }
 
   /**

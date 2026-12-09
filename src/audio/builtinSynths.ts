@@ -1,4 +1,13 @@
 import { getAudioContext, onceEnded, registerSound } from 'superdough';
+import type { PluginParamSpec } from '../plugins/pluginTypes.ts';
+import { registerCustomSynthControls } from '../plugins/dspPluginHost.ts';
+
+export const BUILTIN_ACID303_PARAMS: readonly PluginParamSpec[] = [
+  { id: 'lpf', label: '303 CUTOFF', min: 80, max: 9000, defaultValue: 900, curve: 'log', unit: 'Hz' },
+  { id: 'resonance', label: '303 RESO', min: 0.7, max: 20, defaultValue: 8, curve: 'linear', unit: 'Q' },
+  { id: 'decay', label: 'ENV DECAY', min: 0.04, max: 1.4, defaultValue: 0.22, curve: 'log', unit: 's' },
+  { id: 'accent', label: '303 ACCENT', min: 0, max: 1, defaultValue: 0.5, curve: 'linear', unit: '' },
+];
 
 function makeAcidSaturationCurve(drive = 3.2, samples = 256): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(new ArrayBuffer(samples * 4));
@@ -39,6 +48,7 @@ function noteToFrequency(value: Record<string, unknown>): number {
  * - Automatically routed through Strudel FX and our isolated per-stem Orbit!
  */
 export function registerBuiltinDspSynths(): void {
+  registerCustomSynthControls(BUILTIN_ACID303_PARAMS);
   registerSound(
     'acid303',
     (time, value, onended) => {

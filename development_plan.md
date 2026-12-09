@@ -351,9 +351,9 @@ export interface VisualCartridgePlugin {
 - **Verificación:** Sincronía a 60 fps entre audio, código, pasos interactivos y operadores FM.
 
 ### Fase 4 — Gestor de Samples (Dexie), Workspace Local y Plugins Dinámicos (Semanas 8–10)
-- [ ] Implementar **`sampleBankManager.ts` + UI de Librería**: descarga asíncrona desde URLs `strudel.json` / GitHub / `.zip` (`fflate`) + importación drag&drop local hacia Dexie, `navigator.storage.persist()`, barra de progreso y monitor de espacio.
-- [ ] Implementar **`workspace/` (File System Access API)**: selector de carpeta, persistencia de `FileSystemDirectoryHandle` en Dexie con reconexión en 1 clic, escaneo automático de `samples/`, `presets/`, `plugins/dsp/` y `plugins/visuals/`, botón Hot-Reload (+ `FileSystemObserver` progresivo) y fallback `webkitdirectory`.
-- [ ] Implementar **`plugins/` (Runtime Zero-Build)**:
+- [x] Implementar **`sampleBankManager.ts` + UI de Librería**: descarga asíncrona desde URLs `strudel.json` / GitHub / `.zip` (`fflate`) + importación drag&drop local hacia Dexie, `navigator.storage.persist()`, barra de progreso y monitor de espacio.
+- [x] Implementar **`workspace/` (File System Access API)**: selector de carpeta, persistencia de `FileSystemDirectoryHandle` en Dexie con reconexión en 1 clic, escaneo automático de `samples/`, `presets/`, `plugins/dsp/` y `plugins/visuals/`, botón Hot-Reload (+ `FileSystemObserver` progresivo) y fallback `webkitdirectory`.
+- [x] Implementar **`plugins/` (Runtime Zero-Build)**:
   - Cargador ESM vía `Blob` URLs + `audioWorklet.addModule(blobUrl)` + soporte opcional `.wasm`.
   - Registro dinámico de **Motores DSP / Sintetizadores** (`registerSound` + `createParams` + auto-mapeo al Rack Zona 3).
   - Carga en caliente de **Cartuchos Visuales** en `tftHost.ts` con aislamiento de errores.

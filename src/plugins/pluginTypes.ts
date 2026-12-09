@@ -101,6 +101,18 @@ export interface VisualCartridgePlugin {
   unmount(): void;
 }
 
+export interface DspHostContext {
+  audioContext: AudioContext;
+  wasmBinary?: ArrayBuffer;
+  wasmModule?: WebAssembly.Module;
+}
+
+export interface DspVoiceContext {
+  audioContext: AudioContext;
+  wasmBinary?: ArrayBuffer;
+  wasmModule?: WebAssembly.Module;
+}
+
 export interface DspSynthPlugin {
   id: string;
   type: 'dsp-synth';
@@ -111,12 +123,12 @@ export interface DspSynthPlugin {
   workletFile?: string;
   wasmFile?: string;
   params: PluginParamSpec[];
-  init?(ctx: { audioContext: AudioContext; wasmBinary?: ArrayBuffer }): Promise<void> | void;
+  init?(ctx: DspHostContext): Promise<void> | void;
   trigger(
     time: number,
     value: Record<string, unknown>,
     onended: () => void,
-    ctx: { audioContext: AudioContext },
+    ctx: DspVoiceContext,
   ): {
     node: AudioNode;
     stop: (stopTime: number) => void;

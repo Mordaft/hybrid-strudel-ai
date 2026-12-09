@@ -1,11 +1,15 @@
 import { appStore } from '../state/appStore.ts';
 import { strudelEngine } from '../audio/strudelEngine.ts';
 import { audioBufferCache } from '../storage/audioBufferCache.ts';
+import { sampleBankManager } from '../storage/sampleBankManager.ts';
+import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 
 export interface TransportBarCallbacks {
   onPlay: () => void;
   onStop: () => void;
   onPause: () => void;
+  onOpenLibrary: (tab?: 'samples' | 'workspace' | 'plugins') => void;
+  onWorkspaceBadgeClick: () => void;
   onOpenSettings: () => void;
 }
 
@@ -114,9 +118,22 @@ export function mountTransportBar(
         </div>
       </div>
 
-      <span data-dexie-badge class="px-1.5 py-0.5 rounded bg-chassis-950 border border-chassis-700 text-cyan-300 hidden 2xl:inline">DEXIE: core909</span>
-      <span data-ws-badge class="hidden px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/40 text-indigo-200">WS: LOCAL</span>
-      <span data-ai-pill class="px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[9.5rem] sm:max-w-[14rem]">OPENAI-COMPAT READY</span>
+      <button
+        type="button"
+        data-open-library
+        class="hw-btn px-1.5 sm:px-2 py-0.5 rounded text-cyan-300 border-cyan-500/35 shrink-0"
+        title="Abrir Librería Dexie, Workspace Local y Plugins Dinámicos"
+      >
+        <span class="sm:hidden">LIB</span>
+        <span class="hidden sm:inline" data-lib-count>LIB: 1B · 3P</span>
+      </button>
+      <button
+        type="button"
+        data-ws-badge
+        class="hidden hw-btn px-1.5 py-0.5 rounded bg-indigo-500/15 border-indigo-400/40 text-indigo-200 truncate max-w-[9rem]"
+        title="Gestionar o reconectar Workspace local"
+      >WS: LOCAL</button>
+      <span data-ai-pill class="px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[8rem] sm:max-w-[14rem]">OPENAI-COMPAT READY</span>
     </div>
 
     <!-- Order 3 on <lg (Row 1 right), Order 5 on lg+ (Row 1 far right) -->
@@ -138,12 +155,24 @@ export function mountTransportBar(
   const ramTextEl = container.querySelector<HTMLElement>('[data-ram-text]')!;
   const ramBarEl = container.querySelector<HTMLElement>('[data-ram-bar]')!;
   const masterMeterEl = container.querySelector<HTMLElement>('[data-master-meter]')!;
-  const wsBadgeEl = container.querySelector<HTMLElement>('[data-ws-badge]')!;
+  const openLibBtn = container.querySelector<HTMLButtonElement>('[data-open-library]')!;
+  const libCountEl = container.querySelector<HTMLElement>('[data-lib-count]')!;
+  const wsBadgeEl = container.querySelector<HTMLButtonElement>('[data-ws-badge]')!;
   const aiPill = container.querySelector<HTMLElement>('[data-ai-pill]')!;
 
   playBtn.addEventListener('click', callbacks.onPlay);
   stopBtn.addEventListener('click', callbacks.onStop);
   pauseBtn.addEventListener('click', callbacks.onPause);
+  openLibBtn.addEventListener('click', () => callbacks.onOpenLibrary('samples'));
+  wsBadgeEl.addEventListener('click', callbacks.onWorkspaceBadgeClick);
+
+  const updateLibBadge = () => {
+    const bankCount = Math.max(1, sampleBankManager.banks.value.length);
+    const activePluginCount = pluginRegistry.plugins.value.filter((p) => p.enabled).length || 3;
+    libCountEl.textContent = `LIB: ${bankCount}B · ${activePluginCount}P`;
+  };
+  sampleBankManager.banks.subscribe(updateLibBadge, true);
+  pluginRegistry.plugins.subscribe(updateLibBadge, true);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -241,12 +270,12 @@ export function mountTransportBar(
     const isError = cfg.status === 'error';
     const isGen = cfg.status === 'generating';
     aiPill.className = isError
-      ? 'px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 truncate max-w-[14rem]'
+      ? 'px-1.5 sm:px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 truncate max-w-[8rem] sm:max-w-[14rem]'
       : isGen
-        ? 'px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 truncate max-w-[14rem] animate-pulse'
+        ? 'px-1.5 sm:px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 truncate max-w-[8rem] sm:max-w-[14rem] animate-pulse'
         : isFallback
-          ? 'px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 truncate max-w-[14rem]'
-          : 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[14rem]';
+          ? 'px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 truncate max-w-[8rem] sm:max-w-[14rem]'
+          : 'px-1.5 sm:px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 truncate max-w-[8rem] sm:max-w-[14rem]';
   }, true);
 
   appStore.telemetry.subscribe((t) => {

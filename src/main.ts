@@ -21,17 +21,23 @@ import {
   getFmOperatorMethodName,
 } from './tft/fmState.ts';
 import { ensureCoreOfflineSamplePack } from './storage/audioBufferCache.ts';
+import { sampleBankManager } from './storage/sampleBankManager.ts';
+import { pluginRegistry } from './plugins/pluginRegistry.ts';
+import { workspaceManager } from './workspace/workspaceManager.ts';
 import { generateAlgorithmicBlock } from './ai/algoMutator.ts';
 import { diagnoseConnectionError, generateValidatedBlock } from './ai/openaiClient.ts';
 import type { AiAction, AiGenerationContext } from './ai/types.ts';
 import { mountTransportBar } from './ui/transportBar.ts';
 import { mountSettingsDialog } from './ui/settingsDialog.ts';
+import { mountStudioLibraryDialog } from './ui/studioLibraryDialog.ts';
 
 function bootstrap(): void {
   const root = document.getElementById('app');
   if (!root) return;
 
-  void ensureCoreOfflineSamplePack();
+  void ensureCoreOfflineSamplePack().then(() => sampleBankManager.refresh());
+  void pluginRegistry.restoreFromDexie();
+  void workspaceManager.checkSavedHandleOnBoot();
   appStore.stems.set(parseStems(appStore.code.value));
 
   root.innerHTML = `
@@ -105,11 +111,55 @@ function bootstrap(): void {
   };
 
   let codeConsole: ReturnType<typeof mountCodeConsole>;
+  let tftHost: ReturnType<typeof mountTftHost>;
+
+  const studioLibrary = mountStudioLibraryDialog(document.body, {
+    getCode: () => codeConsole.getCode(),
+    onInsertSnippet: (snippetCode, label) => {
+      const nextCode = applyBlockToCode(codeConsole.getCode(), snippetCode, label, 'append');
+      codeConsole.setCode(nextCode, label);
+      appStore.activeStemId.set(label);
+      if (appStore.transport.value === 'playing') {
+        void strudelEngine.evaluate(nextCode, true);
+      }
+    },
+    onLoadPreset: (preset) => {
+      if (preset.bpm) strudelEngine.setBpm(preset.bpm);
+      if (preset.key) appStore.key.set(preset.key);
+      if (typeof preset.swing === 'number') appStore.swing.set(preset.swing);
+      codeConsole.setCode(preset.code);
+      aiNoteEl.textContent = `Preset "${preset.name}" cargado desde workspace.`;
+      if (appStore.transport.value === 'playing') {
+        void strudelEngine.evaluate(preset.code, true);
+      }
+    },
+    onSelectVisualCartridge: (cartridgeId) => {
+      tftHost.selectCartridge(cartridgeId);
+      aiNoteEl.textContent = `Cartucho visual "${cartridgeId}" activado en pantalla TFT.`;
+    },
+    onStatusNotice: (message) => {
+      aiNoteEl.textContent = message;
+    },
+  });
 
   const transportBar = mountTransportBar(transportHost, {
     onPlay: () => void evaluateCode(codeConsole.getCode()),
     onStop: () => strudelEngine.stop(),
     onPause: () => strudelEngine.pause(),
+    onOpenLibrary: (tab) => studioLibrary.open(tab),
+    onWorkspaceBadgeClick: () => {
+      if (workspaceManager.state.value.mode === 'needs-permission') {
+        void workspaceManager.reconnectSavedFolder().then((ok) => {
+          if (ok) {
+            aiNoteEl.textContent = workspaceManager.state.value.message;
+          } else {
+            studioLibrary.open('workspace');
+          }
+        });
+      } else {
+        studioLibrary.open('workspace');
+      }
+    },
     onOpenSettings: () => settingsDialog.showModal(),
   });
 
@@ -242,7 +292,7 @@ function bootstrap(): void {
   } | null = null;
 
   // --- Mount TFT Visual Cartridge Host (Zone 2) ---
-  const tftHost = mountTftHost(tftHostEl, {
+  tftHost = mountTftHost(tftHostEl, {
     onToggleStep: (stepIndex) => {
       const stem = getActiveStem();
       if (!stem || stepIndex < 0 || stepIndex >= 16) return;
@@ -338,6 +388,11 @@ function bootstrap(): void {
         refreshCachedFmSnapshot();
       }
     },
+  });
+
+  pluginRegistry.attachTftHost(tftHost);
+  pluginRegistry.setFaultNoticeHandler((msg) => {
+    aiNoteEl.textContent = msg;
   });
 
   // --- Mount Bidirectional Tactile Control Rack (Zone 3) ---

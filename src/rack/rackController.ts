@@ -2,8 +2,9 @@ import { appStore, type StemMeta } from '../state/appStore.ts';
 import { controlBus, DEFAULT_KNOBS, type KnobId } from '../state/controlBus.ts';
 import { orbitMixer } from '../audio/orbitMixer.ts';
 import { punchInFx } from '../audio/punchInFx.ts';
-import { inspectStemBindings, parseStems } from '../editor/stemParser.ts';
+import { extractStemSoundName, inspectStemBindings, parseStems } from '../editor/stemParser.ts';
 import { upsertStemKnobBinding } from '../editor/codePatcher.ts';
+import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 import { RotaryEncoder } from './rotaryEncoder.ts';
 import { ChannelFader } from './channelFader.ts';
 import { PerfPad } from './perfPad.ts';
@@ -140,6 +141,7 @@ export function mountRackController(
   let faderPage = 0;
   let isDraggingEncoder = false;
   let allMuted = false;
+  let lastBankSignature = '';
 
   const slotStates: EncoderSlotTarget[] = Array.from({ length: 8 }, (_, i) => ({
     targetKind: 'macro',
@@ -298,8 +300,44 @@ export function mountRackController(
     }
 
     const tabTitle = TABS.find((t) => t.id === activeTab)?.label ?? activeTab.toUpperCase();
-    contextLabelEl.textContent = `${tabTitle} // ${stemLabel}`;
-    const bankParams = CONTEXTUAL_BANKS[activeTab];
+    let bankParams: ContextualParamSpec[] = [...CONTEXTUAL_BANKS[activeTab]];
+    let bankSignature = `${activeTab}:default`;
+
+    if (activeTab === 'fm' && stem) {
+      const soundName = extractStemSoundName(code, stem.id);
+      const customSynth = soundName ? pluginRegistry.getDspSynthBySoundName(soundName) : null;
+      if (customSynth && customSynth.params.length > 0) {
+        const pluginSpecs: ContextualParamSpec[] = customSynth.params.slice(0, 8).map((p, idx) => ({
+          method: p.id,
+          label: p.label,
+          min: p.min,
+          max: p.max,
+          defaultValue: p.defaultValue,
+          curve: p.curve,
+          unit: p.unit ?? '',
+          accent: idx % 2 === 0 ? 'amber' : 'cyan',
+        }));
+        const usedMethods = new Set(pluginSpecs.map((p) => p.method));
+        for (const fallbackSpec of CONTEXTUAL_BANKS.fm) {
+          if (pluginSpecs.length >= 8) break;
+          if (!usedMethods.has(fallbackSpec.method)) {
+            pluginSpecs.push(fallbackSpec);
+            usedMethods.add(fallbackSpec.method);
+          }
+        }
+        bankParams = pluginSpecs;
+        bankSignature = `fm:dsp:${customSynth.id}`;
+        contextLabelEl.textContent = `DSP: ${customSynth.soundName.toUpperCase()} // ${stemLabel}`;
+      } else {
+        contextLabelEl.textContent = `${tabTitle} // ${stemLabel}`;
+      }
+    } else {
+      contextLabelEl.textContent = `${tabTitle} // ${stemLabel}`;
+    }
+
+    const mustReconfigure = reconfigureSpecs || bankSignature !== lastBankSignature;
+    lastBankSignature = bankSignature;
+
     const bindings = stem ? inspectStemBindings(code, stem.id) : new Map();
 
     for (let i = 0; i < 8; i++) {
@@ -352,7 +390,7 @@ export function mountRackController(
         gestureInjected: false,
       };
 
-      if (reconfigureSpecs) {
+      if (mustReconfigure) {
         encoders[i].configure({
           id: param.method,
           label: param.label,
@@ -538,6 +576,10 @@ export function mountRackController(
     syncPadStates();
   }, true);
 
+  const unsubPlugins = pluginRegistry.plugins.subscribe(() => {
+    refreshEncoders(true);
+  });
+
   const unsubControl = controlBus.subscribe((key, value) => {
     if (isDraggingEncoder) return;
     for (let i = 0; i < 8; i++) {
@@ -561,6 +603,7 @@ export function mountRackController(
     destroy(): void {
       unsubActive();
       unsubStems();
+      unsubPlugins();
       unsubControl();
     },
   };

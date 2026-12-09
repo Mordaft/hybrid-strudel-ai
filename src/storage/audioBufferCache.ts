@@ -28,6 +28,22 @@ export class AudioBufferCache {
     return this.cache.size;
   }
 
+  getSync(key: string): AudioBuffer | null {
+    const existing = this.cache.get(key);
+    if (!existing) return null;
+    existing.lastUsed = performance.now();
+    return existing.buffer;
+  }
+
+  evictPrefix(prefix: string): void {
+    for (const [key, entry] of this.cache.entries()) {
+      if (key.startsWith(prefix)) {
+        this.cache.delete(key);
+        this.totalBytes = Math.max(0, this.totalBytes - entry.approxBytes);
+      }
+    }
+  }
+
   async getDecoded(key: string, ctx: BaseAudioContext): Promise<AudioBuffer | null> {
     const existing = this.cache.get(key);
     if (existing) {
@@ -84,7 +100,7 @@ export const audioBufferCache = new AudioBufferCache(128);
  * Encodes mono Float32 PCM samples into a compact 16-bit PCM WAV Blob.
  * Used to seed the zero-network Core Offline Pack (core909) into Dexie on first launch.
  */
-function encodeMonoWav(samples: Float32Array, sampleRate: number): Blob {
+export function encodeMonoWav(samples: Float32Array, sampleRate: number): Blob {
   const byteRate = sampleRate * 2;
   const dataSize = samples.length * 2;
   const buffer = new ArrayBuffer(44 + dataSize);

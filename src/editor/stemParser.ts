@@ -269,3 +269,18 @@ export function inspectStemBindings(code: string, stemId: string): Map<string, S
 
   return result;
 }
+
+/**
+ * Extracts the primary sound/synth identifier from `.s("...")` or `s("...")` on a labeled stem.
+ * Used by the Zone 3 Rack to auto-bind custom DSP synth plugin parameters when focused.
+ */
+export function extractStemSoundName(code: string, stemId: string): string | null {
+  const bindings = inspectStemBindings(code, stemId);
+  const sBinding = bindings.get('s') ?? bindings.get('sound');
+  if (sBinding && sBinding.kind === 'expression') {
+    const cleaned = sBinding.rawText.trim().replace(/^['"`]|['"`]$/g, '').trim();
+    const firstToken = cleaned.split(/[\s,[\]<>:*~]+/).filter(Boolean)[0];
+    if (firstToken) return firstToken.toLowerCase();
+  }
+  return null;
+}
