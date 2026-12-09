@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "arturia-minilab-3",
+  "manufacturer": "Arturia",
+  "model": "MiniLab 3 / MiniLab MkII",
+  "author": "Strudel AI Community",
+  "version": "1.0.0",
+  "notes": "Modo Arturia / User. Los 8 encoders infinitos usan modo relativo Binary Offset (64 +/- delta) para suavidad sin saltos de parámetro; los 4 faders (CC 82, 83, 85, 17) controlan ganancia de Orbits 1-4.",
+  "matchers": {
+    "deviceNamePatterns": ["Minilab3", "MiniLab.*3", "Arturia MiniLab"]
+  },
+  "noteInput": {
+    "enabled": true,
+    "channel": 1,
+    "quantizeToKey": true
+  },
+  "mappings": [
+    { "id": "e1", "label": "Encoder 1 (Rel) -> K1 MORPH", "input": { "type": "cc", "channel": "any", "number": 74, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k1" },
+    { "id": "e2", "label": "Encoder 2 (Rel) -> K2 TIMBRE", "input": { "type": "cc", "channel": "any", "number": 71, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k2" },
+    { "id": "e3", "label": "Encoder 3 (Rel) -> K3 FM DEPTH", "input": { "type": "cc", "channel": "any", "number": 76, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k3" },
+    { "id": "e4", "label": "Encoder 4 (Rel) -> K4 DECAY", "input": { "type": "cc", "channel": "any", "number": 77, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k4" },
+    { "id": "e5", "label": "Encoder 5 (Rel) -> K5 CUTOFF", "input": { "type": "cc", "channel": "any", "number": 93, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k5" },
+    { "id": "e6", "label": "Encoder 6 (Rel) -> K6 RESO", "input": { "type": "cc", "channel": "any", "number": 18, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k6" },
+    { "id": "e7", "label": "Encoder 7 (Rel) -> K7 REVERB", "input": { "type": "cc", "channel": "any", "number": 19, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k7" },
+    { "id": "e8", "label": "Encoder 8 (Rel) -> K8 DELAY", "input": { "type": "cc", "channel": "any", "number": 16, "mode": "rel-binary-offset", "sensitivity": 0.015 }, "targetId": "knob.k8" },
+    { "id": "f1", "label": "Fader 1 -> Stem 1 Gain", "input": { "type": "cc", "channel": "any", "number": 82, "mode": "absolute" }, "targetId": "stem.1.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f2", "label": "Fader 2 -> Stem 2 Gain", "input": { "type": "cc", "channel": "any", "number": 83, "mode": "absolute" }, "targetId": "stem.2.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f3", "label": "Fader 3 -> Stem 3 Gain", "input": { "type": "cc", "channel": "any", "number": 85, "mode": "absolute" }, "targetId": "stem.3.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f4", "label": "Fader 4 -> Stem 4 Gain", "input": { "type": "cc", "channel": "any", "number": 17, "mode": "absolute" }, "targetId": "stem.4.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "p1", "label": "Pad 1 -> Play", "input": { "type": "note", "channel": 10, "number": 36, "mode": "toggle" }, "targetId": "transport.play" },
+    { "id": "p2", "label": "Pad 2 -> Stop", "input": { "type": "note", "channel": 10, "number": 37, "mode": "toggle" }, "targetId": "transport.stop" },
+    { "id": "p3", "label": "Pad 3 -> ROLL 1/16", "input": { "type": "note", "channel": 10, "number": 38, "mode": "momentary" }, "targetId": "fx.roll-16" },
+    { "id": "p4", "label": "Pad 4 -> AI Mutate", "input": { "type": "note", "channel": 10, "number": 39, "mode": "toggle" }, "targetId": "ai.mutate" }
+  ]
+}

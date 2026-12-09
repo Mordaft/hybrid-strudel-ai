@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "generic-8knob-4fader",
+  "manufacturer": "Generic MIDI",
+  "model": "Universal 8-Knob + 4-Fader + 8-Pad Template",
+  "author": "Strudel AI Community",
+  "version": "1.0.0",
+  "notes": "Plantilla universal de respaldo para cualquier controlador USB-MIDI. CC 1-8 -> Macros K1-K8, CC 9-12 -> Orbits 1-4 Gain, Notas 36-43 -> Transporte, Mute/Solo, Roll/Stutter y AI Mutate. Usa MIDI Learn para personalizar cualquier control.",
+  "matchers": {
+    "deviceNamePatterns": [".*"]
+  },
+  "noteInput": {
+    "enabled": true,
+    "channel": "any",
+    "quantizeToKey": true
+  },
+  "mappings": [
+    { "id": "k1", "label": "CC 1 -> K1 MORPH", "input": { "type": "cc", "channel": "any", "number": 1, "mode": "absolute" }, "targetId": "knob.k1" },
+    { "id": "k2", "label": "CC 2 -> K2 TIMBRE", "input": { "type": "cc", "channel": "any", "number": 2, "mode": "absolute" }, "targetId": "knob.k2" },
+    { "id": "k3", "label": "CC 3 -> K3 FM DEPTH", "input": { "type": "cc", "channel": "any", "number": 3, "mode": "absolute" }, "targetId": "knob.k3" },
+    { "id": "k4", "label": "CC 4 -> K4 DECAY", "input": { "type": "cc", "channel": "any", "number": 4, "mode": "absolute" }, "targetId": "knob.k4" },
+    { "id": "k5", "label": "CC 5 -> K5 CUTOFF", "input": { "type": "cc", "channel": "any", "number": 5, "mode": "absolute" }, "targetId": "knob.k5" },
+    { "id": "k6", "label": "CC 6 -> K6 RESO", "input": { "type": "cc", "channel": "any", "number": 6, "mode": "absolute" }, "targetId": "knob.k6" },
+    { "id": "k7", "label": "CC 7 -> K7 REVERB", "input": { "type": "cc", "channel": "any", "number": 7, "mode": "absolute" }, "targetId": "knob.k7" },
+    { "id": "k8", "label": "CC 8 -> K8 DELAY", "input": { "type": "cc", "channel": "any", "number": 8, "mode": "absolute" }, "targetId": "knob.k8" },
+    { "id": "f1", "label": "CC 9 -> Stem 1 Gain", "input": { "type": "cc", "channel": "any", "number": 9, "mode": "absolute" }, "targetId": "stem.1.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f2", "label": "CC 10 -> Stem 2 Gain", "input": { "type": "cc", "channel": "any", "number": 10, "mode": "absolute" }, "targetId": "stem.2.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f3", "label": "CC 11 -> Stem 3 Gain", "input": { "type": "cc", "channel": "any", "number": 11, "mode": "absolute" }, "targetId": "stem.3.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f4", "label": "CC 12 -> Stem 4 Gain", "input": { "type": "cc", "channel": "any", "number": 12, "mode": "absolute" }, "targetId": "stem.4.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "p1", "label": "Note 36 -> Play", "input": { "type": "note", "channel": "any", "number": 36, "mode": "toggle" }, "targetId": "transport.play" },
+    { "id": "p2", "label": "Note 37 -> Stop", "input": { "type": "note", "channel": "any", "number": 37, "mode": "toggle" }, "targetId": "transport.stop" },
+    { "id": "p3", "label": "Note 38 -> Mute Stem 1", "input": { "type": "note", "channel": "any", "number": 38, "mode": "toggle" }, "targetId": "stem.1.mute" },
+    { "id": "p4", "label": "Note 39 -> Solo Stem 1", "input": { "type": "note", "channel": "any", "number": 39, "mode": "toggle" }, "targetId": "stem.1.solo" },
+    { "id": "p5", "label": "Note 40 -> ROLL 1/16", "input": { "type": "note", "channel": "any", "number": 40, "mode": "momentary" }, "targetId": "fx.roll-16" },
+    { "id": "p6", "label": "Note 41 -> STUTTER 1/32", "input": { "type": "note", "channel": "any", "number": 41, "mode": "momentary" }, "targetId": "fx.stutter-32" },
+    { "id": "p7", "label": "Note 42 -> Tap Tempo", "input": { "type": "note", "channel": "any", "number": 42, "mode": "toggle" }, "targetId": "transport.tap" },
+    { "id": "p8", "label": "Note 43 -> AI Mutate", "input": { "type": "note", "channel": "any", "number": 43, "mode": "toggle" }, "targetId": "ai.mutate" }
+  ]
+}

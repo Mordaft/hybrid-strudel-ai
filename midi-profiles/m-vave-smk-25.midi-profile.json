@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "m-vave-smk-25",
+  "manufacturer": "M-VAVE",
+  "model": "SMK-25 / SMK-25 II",
+  "author": "Strudel AI Community",
+  "version": "1.0.0",
+  "notes": "Modo estándar (Preset 1). Los 8 encoders rotativos (CC 30-37) controlan los Macros K1-K8, los 8 pads (Notas 36-43) controlan Transporte, Mute/Solo, Roll/Stutter y AI Mutate, y el teclado envía notas cuantizadas a la escala global.",
+  "matchers": {
+    "deviceNamePatterns": ["SMK-25", "SINCO.*SMK", "M-VAVE.*25"]
+  },
+  "noteInput": {
+    "enabled": true,
+    "channel": 1,
+    "quantizeToKey": true
+  },
+  "mappings": [
+    { "id": "k1", "label": "Knob 1 -> MORPH (K1)", "input": { "type": "cc", "channel": "any", "number": 30, "mode": "absolute" }, "targetId": "knob.k1", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "k2", "label": "Knob 2 -> TIMBRE (K2)", "input": { "type": "cc", "channel": "any", "number": 31, "mode": "absolute" }, "targetId": "knob.k2", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "k3", "label": "Knob 3 -> FM DEPTH (K3)", "input": { "type": "cc", "channel": "any", "number": 32, "mode": "absolute" }, "targetId": "knob.k3", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "k4", "label": "Knob 4 -> DECAY (K4)", "input": { "type": "cc", "channel": "any", "number": 33, "mode": "absolute" }, "targetId": "knob.k4", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "k5", "label": "Knob 5 -> CUTOFF (K5)", "input": { "type": "cc", "channel": "any", "number": 34, "mode": "absolute" }, "targetId": "knob.k5", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "k6", "label": "Knob 6 -> RESO (K6)", "input": { "type": "cc", "channel": "any", "number": 35, "mode": "absolute" }, "targetId": "knob.k6", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "k7", "label": "Knob 7 -> REVERB (K7)", "input": { "type": "cc", "channel": "any", "number": 36, "mode": "absolute" }, "targetId": "knob.k7", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "k8", "label": "Knob 8 -> DELAY (K8)", "input": { "type": "cc", "channel": "any", "number": 37, "mode": "absolute" }, "targetId": "knob.k8", "transform": { "min": 0, "max": 1, "curve": "linear" } },
+    { "id": "pad1", "label": "Pad 1 -> Play / Eval", "input": { "type": "note", "channel": 10, "number": 36, "mode": "toggle" }, "targetId": "transport.play", "ledFeedback": { "enabled": true, "type": "note", "channel": 10, "number": 36, "onValue": 127, "offValue": 0 } },
+    { "id": "pad2", "label": "Pad 2 -> Stop", "input": { "type": "note", "channel": 10, "number": 37, "mode": "toggle" }, "targetId": "transport.stop" },
+    { "id": "pad3", "label": "Pad 3 -> Mute Stem 1", "input": { "type": "note", "channel": 10, "number": 38, "mode": "toggle" }, "targetId": "stem.1.mute" },
+    { "id": "pad4", "label": "Pad 4 -> Mute Stem 2", "input": { "type": "note", "channel": 10, "number": 39, "mode": "toggle" }, "targetId": "stem.2.mute" },
+    { "id": "pad5", "label": "Pad 5 -> ROLL 1/16", "input": { "type": "note", "channel": 10, "number": 40, "mode": "momentary" }, "targetId": "fx.roll-16" },
+    { "id": "pad6", "label": "Pad 6 -> STUTTER 1/32", "input": { "type": "note", "channel": 10, "number": 41, "mode": "momentary" }, "targetId": "fx.stutter-32" },
+    { "id": "pad7", "label": "Pad 7 -> Tap Tempo", "input": { "type": "note", "channel": 10, "number": 42, "mode": "toggle" }, "targetId": "transport.tap" },
+    { "id": "pad8", "label": "Pad 8 -> AI Mutate Active Stem", "input": { "type": "note", "channel": 10, "number": 43, "mode": "toggle" }, "targetId": "ai.mutate" }
+  ]
+}

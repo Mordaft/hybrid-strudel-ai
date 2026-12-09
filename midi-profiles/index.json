@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    "m-vave-smk-25.midi-profile.json",
+    "m-vave-smc-mixer-fm1.midi-profile.json",
+    "akai-mpk-mini-mk3.midi-profile.json",
+    "arturia-minilab-3.midi-profile.json",
+    "novation-launchcontrol-xl.midi-profile.json",
+    "generic-8knob-4fader.midi-profile.json"
+  ]
+}

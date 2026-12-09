@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "novation-launchcontrol-xl",
+  "manufacturer": "Novation",
+  "model": "Launch Control XL",
+  "author": "Strudel AI Community",
+  "version": "1.0.0",
+  "notes": "Factory Template 1 (Canal 9). Fila superior de potenciómetros (CC 13-20) -> Macros K1-K8; Faders 1-8 (CC 77-84) -> Orbits 1-8 Gain; Botones Track Focus -> Mute 1-4 con feedback LED.",
+  "matchers": {
+    "deviceNamePatterns": ["Launch Control XL", "LaunchControl XL"]
+  },
+  "mappings": [
+    { "id": "k1", "label": "Send A1 -> K1 MORPH", "input": { "type": "cc", "channel": "any", "number": 13, "mode": "absolute" }, "targetId": "knob.k1" },
+    { "id": "k2", "label": "Send A2 -> K2 TIMBRE", "input": { "type": "cc", "channel": "any", "number": 14, "mode": "absolute" }, "targetId": "knob.k2" },
+    { "id": "k3", "label": "Send A3 -> K3 FM DEPTH", "input": { "type": "cc", "channel": "any", "number": 15, "mode": "absolute" }, "targetId": "knob.k3" },
+    { "id": "k4", "label": "Send A4 -> K4 DECAY", "input": { "type": "cc", "channel": "any", "number": 16, "mode": "absolute" }, "targetId": "knob.k4" },
+    { "id": "k5", "label": "Send A5 -> K5 CUTOFF", "input": { "type": "cc", "channel": "any", "number": 17, "mode": "absolute" }, "targetId": "knob.k5" },
+    { "id": "k6", "label": "Send A6 -> K6 RESO", "input": { "type": "cc", "channel": "any", "number": 18, "mode": "absolute" }, "targetId": "knob.k6" },
+    { "id": "k7", "label": "Send A7 -> K7 REVERB", "input": { "type": "cc", "channel": "any", "number": 19, "mode": "absolute" }, "targetId": "knob.k7" },
+    { "id": "k8", "label": "Send A8 -> K8 DELAY", "input": { "type": "cc", "channel": "any", "number": 20, "mode": "absolute" }, "targetId": "knob.k8" },
+    { "id": "f1", "label": "Fader 1 -> Stem 1 Gain", "input": { "type": "cc", "channel": "any", "number": 77, "mode": "absolute" }, "targetId": "stem.1.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f2", "label": "Fader 2 -> Stem 2 Gain", "input": { "type": "cc", "channel": "any", "number": 78, "mode": "absolute" }, "targetId": "stem.2.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f3", "label": "Fader 3 -> Stem 3 Gain", "input": { "type": "cc", "channel": "any", "number": 79, "mode": "absolute" }, "targetId": "stem.3.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f4", "label": "Fader 4 -> Stem 4 Gain", "input": { "type": "cc", "channel": "any", "number": 80, "mode": "absolute" }, "targetId": "stem.4.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f5", "label": "Fader 5 -> Stem 5 Gain", "input": { "type": "cc", "channel": "any", "number": 81, "mode": "absolute" }, "targetId": "stem.5.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "f6", "label": "Fader 6 -> Stem 6 Gain", "input": { "type": "cc", "channel": "any", "number": 82, "mode": "absolute" }, "targetId": "stem.6.gain", "transform": { "min": 0, "max": 1, "curve": "log" } },
+    { "id": "m1", "label": "Focus 1 -> Mute Stem 1", "input": { "type": "note", "channel": "any", "number": 41, "mode": "toggle" }, "targetId": "stem.1.mute", "ledFeedback": { "enabled": true, "type": "note", "channel": 9, "number": 41, "onValue": 15, "offValue": 12 } },
+    { "id": "m2", "label": "Focus 2 -> Mute Stem 2", "input": { "type": "note", "channel": "any", "number": 42, "mode": "toggle" }, "targetId": "stem.2.mute", "ledFeedback": { "enabled": true, "type": "note", "channel": 9, "number": 42, "onValue": 15, "offValue": 12 } },
+    { "id": "m3", "label": "Focus 3 -> Mute Stem 3", "input": { "type": "note", "channel": "any", "number": 43, "mode": "toggle" }, "targetId": "stem.3.mute", "ledFeedback": { "enabled": true, "type": "note", "channel": 9, "number": 43, "onValue": 15, "offValue": 12 } },
+    { "id": "m4", "label": "Focus 4 -> Mute Stem 4", "input": { "type": "note", "channel": "any", "number": 44, "mode": "toggle" }, "targetId": "stem.4.mute", "ledFeedback": { "enabled": true, "type": "note", "channel": 9, "number": 44, "onValue": 15, "offValue": 12 } }
+  ]
+}
