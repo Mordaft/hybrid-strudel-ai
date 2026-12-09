@@ -34,6 +34,34 @@ export default defineConfig({
   ],
   build: {
     target: 'esnext',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-codemirror',
+              test: /node_modules[\\/](?:@codemirror|@lezer|style-mod|w3c-keyname|crelt)/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-audio',
+              test: /node_modules[\\/](?:superdough|@strudel[\\/]webaudio)/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-strudel',
+              test: /node_modules[\\/](?:@strudel|acorn|tonal|@tonaljs|fraction\.js|fraction)/,
+              priority: 20,
+            },
+            {
+              name: 'vendor-storage',
+              test: /node_modules[\\/](?:dexie|fflate)/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
   },
   worker: {
     format: 'es',
