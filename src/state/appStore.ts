@@ -1,7 +1,7 @@
 import { createSignal } from './signal.ts';
 
 export type TransportState = 'stopped' | 'playing' | 'paused';
-export type AiProviderMode = 'openai-compat' | 'algo-only';
+export type AiProviderMode = 'openai-compat' | 'webllm' | 'algo-only';
 
 export interface StemMeta {
   id: string;

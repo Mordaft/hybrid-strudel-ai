@@ -187,9 +187,22 @@ export class StrudelAudioEngine {
     return sampleBankManager.getBankIds();
   }
 
-  getRegisteredCustomSynths(): Array<{ soundName: string; params: string[] }> {
+  getRegisteredBankDetails(): Array<{ id: string; sounds: string[]; source: string }> {
+    const banks = sampleBankManager.banks.value;
+    if (!banks.length) {
+      return [{ id: 'core909', sounds: ['bd', 'sd', 'hh', 'oh', 'cp'], source: 'core' }];
+    }
+    return banks.map((b) => ({
+      id: b.id,
+      sounds: [...b.sounds],
+      source: b.source,
+    }));
+  }
+
+  getRegisteredCustomSynths(): Array<{ soundName: string; name?: string; params: string[] }> {
     return pluginRegistry.getActiveDspSynthSummaries().map((s) => ({
       soundName: s.soundName,
+      name: s.name,
       params: s.params.map((p) => p.id),
     }));
   }

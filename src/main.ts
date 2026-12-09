@@ -26,10 +26,12 @@ import { pluginRegistry } from './plugins/pluginRegistry.ts';
 import { workspaceManager } from './workspace/workspaceManager.ts';
 import { generateAlgorithmicBlock } from './ai/algoMutator.ts';
 import { diagnoseConnectionError, generateValidatedBlock } from './ai/openaiClient.ts';
+import { webllmClient } from './ai/webllmClient.ts';
 import type { AiAction, AiGenerationContext } from './ai/types.ts';
 import { mountTransportBar } from './ui/transportBar.ts';
 import { mountSettingsDialog } from './ui/settingsDialog.ts';
 import { mountStudioLibraryDialog } from './ui/studioLibraryDialog.ts';
+import { mountAiPromptBar } from './ui/aiPromptBar.ts';
 
 function bootstrap(): void {
   const root = document.getElementById('app');
@@ -50,33 +52,10 @@ function bootstrap(): void {
     <!-- ZONE 3: TACTILE CONTROL RACK (8 SVG Encoders + Contextual Tabs + 4 Faders + Performance Pads) -->
     <section data-rack-host></section>
 
-    <!-- ZONE 4: CODEMIRROR 6 STEM-AWARE CONSOLE + AI PROMPT BAR -->
+    <!-- ZONE 4: CODEMIRROR 6 STEM-AWARE CONSOLE + AI PROMPT BAR & A/B COMPARATOR -->
     <section class="zone-console hw-panel rounded-lg p-2.5 flex flex-col gap-2 min-h-0">
       <div data-console-host class="flex-1 min-h-0 flex flex-col gap-2"></div>
-
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        <div class="hw-bezel flex-1 rounded flex items-center gap-2 px-2.5 py-1.5 border-cyan-500/30">
-          <span class="font-mono text-cyan-400 text-xs select-none">&gt;&gt;&gt;</span>
-          <input
-            id="ai-prompt-input"
-            name="ai-prompt"
-            data-ai-prompt
-            type="text"
-            class="bg-transparent flex-1 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
-            placeholder="Prompt: Añade un bajo ácido en F:minor con acid303 y delay rítmico..."
-          />
-        </div>
-        <div class="flex items-center gap-1.5 font-mono text-[11px]">
-          <button type="button" data-ai-action="generate" class="hw-btn px-3 py-1.5 rounded bg-cyan-500/20 border-cyan-400/60 text-cyan-200 font-bold">
-            GENERATE BLOCK
-          </button>
-          <button type="button" data-ai-action="mutate" class="hw-btn px-3 py-1.5 rounded text-amber-300">MUTATE</button>
-          <button type="button" data-ai-action="append" class="hw-btn px-3 py-1.5 rounded text-slate-200">APPEND</button>
-        </div>
-      </div>
-      <div data-ai-note class="font-mono text-[11px] text-slate-400 truncate">
-        Tip: Haz clic en los 16 pasos LED o arrastra los mini-dials OP1–OP4 en la pantalla TFT para editar el ritmo y FM en vivo.
-      </div>
+      <div data-prompt-host></div>
     </section>
 
     <!-- VERTICAL-ONLY QUICK NAV BAR -->
@@ -94,24 +73,45 @@ function bootstrap(): void {
   const tftHostEl = root.querySelector<HTMLElement>('[data-tft-host]')!;
   const rackHost = root.querySelector<HTMLElement>('[data-rack-host]')!;
   const consoleHost = root.querySelector<HTMLElement>('[data-console-host]')!;
-  const aiPromptInput = root.querySelector<HTMLInputElement>('[data-ai-prompt]')!;
-  const aiNoteEl = root.querySelector<HTMLElement>('[data-ai-note]')!;
+  const promptHost = root.querySelector<HTMLElement>('[data-prompt-host]')!;
 
   const getActiveStem = () => {
     const stems = appStore.stems.value;
     return stems.find((s) => s.id === appStore.activeStemId.value) ?? stems[0] ?? null;
   };
 
+  let codeConsole: ReturnType<typeof mountCodeConsole>;
+  let tftHost: ReturnType<typeof mountTftHost>;
+  let activeAiAbort: AbortController | null = null;
+
+  const promptBar = mountAiPromptBar(promptHost, {
+    onAction: (action) => void runAiAction(action),
+    onCancel: () => {
+      activeAiAbort?.abort();
+      activeAiAbort = null;
+      appStore.aiConfig.update((prev) => ({
+        ...prev,
+        status: 'ready',
+        statusMessage: prev.mode === 'algo-only' ? 'ALGO LOCAL (0 MB)' : `API READY // ${prev.model.toUpperCase()}`,
+      }));
+      promptBar.setNote('Generación IA cancelada por el usuario.');
+    },
+    onApplyComparisonCode: (code, focusLabel) => {
+      codeConsole.setCode(code, focusLabel);
+      if (focusLabel) appStore.activeStemId.set(focusLabel);
+      if (appStore.transport.value === 'playing') {
+        void strudelEngine.evaluate(code, true);
+      }
+    },
+  });
+
   const evaluateCode = async (code: string): Promise<boolean> => {
     const ok = await strudelEngine.evaluate(code, true);
     if (ok) {
-      aiNoteEl.textContent = `Evaluado sin errores (${appStore.stems.value.length} stems aislados en orbits independientes).`;
+      promptBar.setNote(`Evaluado sin errores (${appStore.stems.value.length} stems aislados en orbits independientes).`);
     }
     return ok;
   };
-
-  let codeConsole: ReturnType<typeof mountCodeConsole>;
-  let tftHost: ReturnType<typeof mountTftHost>;
 
   const studioLibrary = mountStudioLibraryDialog(document.body, {
     getCode: () => codeConsole.getCode(),
@@ -128,17 +128,17 @@ function bootstrap(): void {
       if (preset.key) appStore.key.set(preset.key);
       if (typeof preset.swing === 'number') appStore.swing.set(preset.swing);
       codeConsole.setCode(preset.code);
-      aiNoteEl.textContent = `Preset "${preset.name}" cargado desde workspace.`;
+      promptBar.setNote(`Preset "${preset.name}" cargado desde workspace.`);
       if (appStore.transport.value === 'playing') {
         void strudelEngine.evaluate(preset.code, true);
       }
     },
     onSelectVisualCartridge: (cartridgeId) => {
       tftHost.selectCartridge(cartridgeId);
-      aiNoteEl.textContent = `Cartucho visual "${cartridgeId}" activado en pantalla TFT.`;
+      promptBar.setNote(`Cartucho visual "${cartridgeId}" activado en pantalla TFT.`);
     },
     onStatusNotice: (message) => {
-      aiNoteEl.textContent = message;
+      promptBar.setNote(message);
     },
   });
 
@@ -151,7 +151,7 @@ function bootstrap(): void {
       if (workspaceManager.state.value.mode === 'needs-permission') {
         void workspaceManager.reconnectSavedFolder().then((ok) => {
           if (ok) {
-            aiNoteEl.textContent = workspaceManager.state.value.message;
+            promptBar.setNote(workspaceManager.state.value.message);
           } else {
             studioLibrary.open('workspace');
           }
@@ -166,11 +166,12 @@ function bootstrap(): void {
   const runAiAction = async (action: AiAction, targetStemOverride?: string) => {
     const targetStemId = targetStemOverride ?? appStore.activeStemId.value;
     const prompt =
-      aiPromptInput.value.trim() ||
+      promptBar.getPrompt() ||
       (action === 'mutate'
         ? `Evoluciona ${targetStemId ?? 'la pista activa'} con más groove`
         : 'Crea un patrón electrónico energético');
     const cfg = appStore.aiConfig.value;
+    const beforeCode = codeConsole.getCode();
 
     const ctx: AiGenerationContext = {
       action,
@@ -178,11 +179,16 @@ function bootstrap(): void {
       bpm: appStore.bpm.value,
       key: appStore.key.value,
       swing: appStore.swing.value,
-      existingCode: codeConsole.getCode(),
+      existingCode: beforeCode,
       activeStemId: targetStemId,
       availableBanks: strudelEngine.getRegisteredBankNames(),
+      bankDetails: strudelEngine.getRegisteredBankDetails(),
       customSynths: strudelEngine.getRegisteredCustomSynths(),
     };
+
+    activeAiAbort?.abort();
+    const controller = new AbortController();
+    activeAiAbort = controller;
 
     appStore.aiConfig.update((prev) => ({
       ...prev,
@@ -193,33 +199,65 @@ function bootstrap(): void {
     try {
       let result;
       let usedFallback = false;
-      if (cfg.mode === 'algo-only' || !cfg.baseUrl.trim()) {
+      if (cfg.mode === 'algo-only') {
+        result = generateAlgorithmicBlock(ctx);
+      } else if (cfg.mode === 'webllm') {
+        try {
+          result = await webllmClient.generateValidatedBlock(
+            ctx,
+            () => strudelEngine.ensureScopeReady(),
+            cfg.temperature,
+          );
+        } catch (err) {
+          result = generateAlgorithmicBlock(ctx);
+          usedFallback = true;
+          promptBar.setNote(
+            `Fallback local usado (${result.explanation}) — WebLLM: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      } else if (!cfg.baseUrl.trim()) {
         result = generateAlgorithmicBlock(ctx);
       } else {
         try {
           result = await generateValidatedBlock(
             ctx,
-            { baseUrl: cfg.baseUrl, model: cfg.model, temperature: cfg.temperature },
+            {
+              baseUrl: cfg.baseUrl,
+              model: cfg.model,
+              temperature: cfg.temperature,
+              signal: controller.signal,
+            },
             () => strudelEngine.ensureScopeReady(),
           );
         } catch (err) {
+          if (controller.signal.aborted) return;
           const diag = diagnoseConnectionError(cfg.baseUrl, err);
           result = generateAlgorithmicBlock(ctx);
           usedFallback = true;
-          aiNoteEl.textContent = `Fallback local usado (${result.explanation}) — Endpoint: ${diag.split('\n')[0]}`;
+          promptBar.setNote(`Fallback local usado (${result.explanation}) — Endpoint: ${diag.split('\n')[0]}`);
         }
       }
 
-      const nextCode = applyBlockToCode(codeConsole.getCode(), result.code, result.label, result.action);
+      if (controller.signal.aborted) return;
+
+      const nextCode = applyBlockToCode(beforeCode, result.code, result.label, result.action);
       codeConsole.setCode(nextCode, result.label);
       appStore.activeStemId.set(result.label);
 
+      promptBar.presentComparison({
+        label: result.label,
+        codeA: beforeCode,
+        codeB: nextCode,
+        provider: result.provider,
+        repaired: result.repaired,
+      });
+
       await strudelEngine.evaluate(nextCode, appStore.transport.value === 'playing');
 
-      if (result.provider === 'openai-compat') {
-        aiNoteEl.textContent = `${result.explanation}${result.repaired ? ' (auto-reparado AST)' : ''}`;
+      if (result.provider === 'openai-compat' || result.provider === 'webllm') {
+        promptBar.setNote(`${result.explanation}${result.repaired ? ' (auto-reparado AST)' : ''}`);
       } else if (!usedFallback) {
-        aiNoteEl.textContent = result.explanation;
+        promptBar.setNote(result.explanation);
       }
 
       appStore.aiConfig.update((prev) => ({
@@ -229,15 +267,22 @@ function bootstrap(): void {
           ? 'FALLBACK // ALGO LOCAL'
           : prev.mode === 'algo-only'
             ? 'ALGO LOCAL (0 MB)'
-            : `API READY // ${prev.model.toUpperCase()}`,
+            : prev.mode === 'webllm'
+              ? `WEBGPU READY // ${prev.model.split('-')[0].toUpperCase()}`
+              : `API READY // ${prev.model.toUpperCase()}`,
       }));
     } catch (err) {
+      if (controller.signal.aborted) return;
       appStore.evalError.set(err instanceof Error ? err.message : String(err));
       appStore.aiConfig.update((prev) => ({
         ...prev,
         status: 'error',
         statusMessage: 'AI ERROR',
       }));
+    } finally {
+      if (activeAiAbort === controller) {
+        activeAiAbort = null;
+      }
     }
   };
 
@@ -306,7 +351,7 @@ function bootstrap(): void {
       if (appStore.transport.value === 'playing') {
         void strudelEngine.evaluate(nextCode, true);
       }
-      aiNoteEl.textContent = `Paso ${stepIndex + 1}/16 ${nextMask[stepIndex] ? 'activado' : 'silenciado'} en ${stem.id}.`;
+      promptBar.setNote(`Paso ${stepIndex + 1}/16 ${nextMask[stepIndex] ? 'activado' : 'silenciado'} en ${stem.id}.`);
     },
 
     onCycleFmAlgorithm: () => {
@@ -320,7 +365,7 @@ function bootstrap(): void {
       if (appStore.transport.value === 'playing') {
         void strudelEngine.evaluate(nextCode, true);
       }
-      aiNoteEl.textContent = `Algoritmo FM aplicado a ${stem.id}: ${cachedFmSnapshot.algorithmLabel}`;
+      promptBar.setNote(`Algoritmo FM aplicado a ${stem.id}: ${cachedFmSnapshot.algorithmLabel}`);
     },
 
     onAdjustFmOperator: (opId, param, value, phase) => {
@@ -392,7 +437,7 @@ function bootstrap(): void {
 
   pluginRegistry.attachTftHost(tftHost);
   pluginRegistry.setFaultNoticeHandler((msg) => {
-    aiNoteEl.textContent = msg;
+    promptBar.setNote(msg);
   });
 
   // --- Mount Bidirectional Tactile Control Rack (Zone 3) ---
@@ -426,17 +471,6 @@ function bootstrap(): void {
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
-
-  for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-ai-action]')) {
-    btn.addEventListener('click', () => void runAiAction(btn.dataset.aiAction as AiAction));
-  }
-
-  aiPromptInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      void runAiAction('generate');
-    }
-  });
 
   // --- Shared 60 FPS Hardware Loop (Zero AST or heap allocations per frame) ---
   let prevFrameTime = performance.now();

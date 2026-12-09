@@ -361,9 +361,9 @@ export interface VisualCartridgePlugin {
 - **Verificación:** Abrir una carpeta local, cargar un banco de samples propio, modificar un archivo `.js` de sintetizador DSP y un cartucho visual en disco, pulsar *Recargar* y usarlos inmediatamente sin reiniciar ni compilar.
 
 ### Fase 5 — Motor de IA OpenAI-Compatible, Validador y Mutación (Semanas 11–12)
-- [ ] Completar `sessionCredentials.ts` (estrictamente en RAM) y panel de proveedores (Ollama, LM Studio, llama.cpp, BYOK Cloud, autodetección `/v1/models`, asistente CORS) + proveedor opcional WebLLM.
-- [ ] Enriquecer `promptBuilder.ts` para inyectar dinámicamente el contexto musical (`BPM`/`KEY`/`SWING`/stems) **junto con los bancos de samples instalados en Dexie/Workspace y los plugins DSP activos**.
-- [ ] Completar `strudelValidator.ts` (AST + `queryArc` dry-run + auto-reparación), `algoMutator.ts` y la **Prompt Bar** (`GENERATE BLOCK`, `MUTATE`, `APPEND`, botón `✦` por stem y comparador A/B).
+- [x] Completar `sessionCredentials.ts` (estrictamente en RAM) y panel de proveedores (Ollama, LM Studio, llama.cpp, BYOK Cloud, autodetección `/v1/models`, asistente CORS) + proveedor opcional WebLLM.
+- [x] Enriquecer `promptBuilder.ts` para inyectar dinámicamente el contexto musical (`BPM`/`KEY`/`SWING`/stems) **junto con los bancos de samples instalados en Dexie/Workspace y los plugins DSP activos**.
+- [x] Completar `strudelValidator.ts` (AST + `queryArc` dry-run + auto-reparación), `algoMutator.ts` y la **Prompt Bar** (`GENERATE BLOCK`, `MUTATE`, `APPEND`, botón `✦` por stem y comparador A/B).
 - **Verificación:** Pedir a la IA patrones usando tanto bancos estándar como un banco local y un plugin DSP custom, sin romper jamás el audio ni persistir claves sensibles.
 
 ### Fase 6 — Modelo Genérico Web MIDI, Perfiles Comunitarios, PWA Offline y Exportación (Semanas 13–14)

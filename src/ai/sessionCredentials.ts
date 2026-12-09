@@ -42,6 +42,20 @@ export function getAuthorizationHeader(): Record<string, string> {
   return { Authorization: `Bearer ${ephemeralApiKey}` };
 }
 
+/**
+ * Strips any accidental echo of the active RAM API key or Bearer/sk- tokens
+ * before displaying diagnostic or error messages in the UI or console.
+ */
+export function redactSecrets(input: string): string {
+  let out = input;
+  if (ephemeralApiKey) {
+    out = out.split(ephemeralApiKey).join('[REDACTED_KEY]');
+  }
+  out = out.replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[REDACTED]');
+  out = out.replace(/\b(sk|gsk|or)-[A-Za-z0-9_-]{10,}\b/g, '$1-[REDACTED]');
+  return out;
+}
+
 export function subscribeSessionKeyStatus(listener: (hasKey: boolean) => void): () => void {
   listeners.add(listener);
   listener(hasSessionApiKey());

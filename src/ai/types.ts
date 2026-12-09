@@ -1,5 +1,17 @@
 export type AiAction = 'generate' | 'mutate' | 'append';
 
+export interface AiBankContext {
+  id: string;
+  sounds: string[];
+  source: string;
+}
+
+export interface AiCustomSynthContext {
+  soundName: string;
+  name?: string;
+  params: string[];
+}
+
 export interface AiGenerationContext {
   action: AiAction;
   prompt: string;
@@ -9,7 +21,8 @@ export interface AiGenerationContext {
   existingCode: string;
   activeStemId: string | null;
   availableBanks: string[];
-  customSynths: Array<{ soundName: string; params: string[] }>;
+  bankDetails?: AiBankContext[];
+  customSynths: AiCustomSynthContext[];
 }
 
 export interface AiBlockResult {
@@ -19,7 +32,7 @@ export interface AiBlockResult {
   explanation: string;
   knobDefaults?: Partial<Record<string, number>>;
   repaired?: boolean;
-  provider: 'openai-compat' | 'algo-fallback';
+  provider: 'openai-compat' | 'webllm' | 'algo-fallback';
 }
 
 export interface StrudelValidationResult {

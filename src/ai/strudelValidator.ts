@@ -1,5 +1,6 @@
 import { evaluate as strudelEvaluate, isPattern, silence } from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
+import { formatStrudelBlock } from '../editor/codePatcher.ts';
 import type { StrudelValidationResult } from './types.ts';
 
 const ANTI_PATTERNS: Array<{ regex: RegExp; message: string }> = [
@@ -20,21 +21,25 @@ const ANTI_PATTERNS: Array<{ regex: RegExp; message: string }> = [
     message: '`.s("fm:synth")` no existe. Usa `.s("sine").fm(index).fmh(ratio)` o un sinte registrado.',
   },
   {
-    regex: /\b(?:window|document|fetch|eval|Function|localStorage|sessionStorage|indexedDB)\b/,
+    regex: /\bs\(\s*["'][^"']*\b(?:hc|ho)\b[^"']*["']\s*\)/,
+    message: 'Los nombres de charles `hc`/`ho` no existen en el kit base. Usa `hh` y `oh`.',
+  },
+  {
+    regex: /\b(?:window|document|fetch|eval|Function|localStorage|sessionStorage|indexedDB|importScripts|XMLHttpRequest)\b/,
     message: 'Identificador de navegador no permitido dentro de un patrón Strudel generado por IA.',
   },
 ];
 
 export function stripMarkdownFences(raw: string): string {
   const trimmed = raw.trim();
-  const fenced = /^```(?:js|javascript|strudel|ts)?\s*\n([\s\S]*?)\n```$/i.exec(trimmed);
+  const fenced = /^```(?:js|javascript|strudel|ts|json)?\s*\n([\s\S]*?)\n```$/i.exec(trimmed);
   return fenced ? fenced[1].trim() : trimmed;
 }
 
 /**
  * 3-stage Strudel validation pipeline:
  * 1. Static anti-pattern & safety checks (rejects Tidal syntax, DOM access, invalid aliases).
- * 2. Full AST transpilation via `@strudel/transpiler` (validates JS + mini-notation).
+ * 2. Full AST transpilation via `@strudel/transpiler` (validates JS + mini-notation) + multi-line formatting.
  * 3. Isolated dry-run `queryArc(0, 1)` ensuring a real Pattern with valid events is produced
  *    without ever touching the live playback scheduler.
  */
@@ -42,15 +47,15 @@ export async function validateStrudelCode(
   rawCode: string,
   ensureScope: () => Promise<void>,
 ): Promise<StrudelValidationResult> {
-  const sanitizedCode = stripMarkdownFences(rawCode);
+  const stripped = stripMarkdownFences(rawCode);
   const errors: string[] = [];
   const warnings: string[] = [];
   let eventCount = 0;
 
-  if (!sanitizedCode) {
+  if (!stripped) {
     return {
       valid: false,
-      sanitizedCode,
+      sanitizedCode: stripped,
       eventCount: 0,
       errors: ['El código generado está vacío.'],
       warnings,
@@ -58,28 +63,29 @@ export async function validateStrudelCode(
   }
 
   for (const rule of ANTI_PATTERNS) {
-    if (rule.regex.test(sanitizedCode)) {
+    if (rule.regex.test(stripped)) {
       errors.push(rule.message);
     }
   }
 
   if (errors.length > 0) {
-    return { valid: false, sanitizedCode, eventCount: 0, errors, warnings };
+    return { valid: false, sanitizedCode: stripped, eventCount: 0, errors, warnings };
   }
 
   // Stage 2: Transpile AST & mini-notation
   try {
-    transpiler(sanitizedCode, { emitMiniLocations: false, emitWidgets: false });
+    transpiler(stripped, { emitMiniLocations: false, emitWidgets: false });
   } catch (err) {
     errors.push(`Error de sintaxis/transpilación: ${err instanceof Error ? err.message : String(err)}`);
-    return { valid: false, sanitizedCode, eventCount: 0, errors, warnings };
+    return { valid: false, sanitizedCode: stripped, eventCount: 0, errors, warnings };
   }
+
+  const sanitizedCode = formatStrudelBlock(stripped);
 
   // Stage 3: Isolated dry-run evaluation & queryArc(0, 1)
   try {
     await ensureScope();
 
-    // Temporarily stub Pattern.prototype.p in case repl hasn't initialized yet
     const proto = Object.getPrototypeOf(silence) as Record<string, unknown>;
     const hadP = typeof proto.p === 'function';
     const prevP = proto.p;

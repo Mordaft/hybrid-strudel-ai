@@ -1,4 +1,4 @@
-import { getAuthorizationHeader } from './sessionCredentials.ts';
+import { getAuthorizationHeader, redactSecrets } from './sessionCredentials.ts';
 import { AI_BLOCK_JSON_SCHEMA, buildSystemPrompt, buildUserPrompt } from './promptBuilder.ts';
 import { stripMarkdownFences, validateStrudelCode } from './strudelValidator.ts';
 import type { AiBlockResult, AiGenerationContext } from './types.ts';
@@ -21,7 +21,7 @@ function normalizeBaseUrl(raw: string): string {
 }
 
 export function diagnoseConnectionError(baseUrl: string, err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = redactSecrets(err instanceof Error ? err.message : String(err));
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)/i.test(baseUrl);
   if (isLocal && /failed to fetch|networkerror|load failed/i.test(msg)) {
     return (
@@ -129,7 +129,13 @@ async function callChatCompletion(
       return content;
     }
 
-    const errText = await res.text().catch(() => '');
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(
+        `Autenticación rechazada (HTTP ${res.status}). Verifica tu API Key BYOK temporal en Ajustes.`,
+      );
+    }
+
+    const errText = redactSecrets(await res.text().catch(() => ''));
     lastError = `HTTP ${res.status}: ${errText.slice(0, 240)}`;
 
     // Only retry with simpler response_format on client schema rejection (400 / 422)
