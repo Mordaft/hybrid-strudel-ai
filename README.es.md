@@ -39,9 +39,10 @@
 - **`AudioWorklet` de Beat-Repeat y Stutter Sincronizado al BPM:** Pads momentáneos de directo (`ROLL 1/16`, `ROLL 1/8`, `STUT 1/32`, `TRIP 1/24`) intercalados en el bus Master.
 
 ### 4. Librería de Samples en Dexie.js, Workspace Local y Plugins Zero-Build (`LIB`)
-- **Gestor Asíncrono de Bancos de Samples (`src/storage/sampleBankManager.ts`):**
+- **Gestor Asíncrono de Bancos de Samples y 125 SoundFonts General MIDI (`src/storage/sampleBankManager.ts`, `src/audio/soundfontsBridge.ts`):**
   - Descarga bancos remotos desde URLs `strudel.json`, atajos `github:usuario/repo[/rama]` o archivos `.zip` (`fflate`), o arrastra y suelta ficheros locales (`.wav`, `.mp3`, `.ogg`, `.flac`, `.webm`) hacia IndexedDB.
   - Packs procedimentales offline integrados (`core909` + instalación en 1 clic de `core808`), caché LRU de `AudioBuffer` con disparo síncrono en caliente, preescucha en 1 clic (`▶ bd`, `▶ cb`) y control de cuota `navigator.storage.persist()`.
+  - Catálogo completo General MIDI de **`@strudel/soundfonts`** (**125 instrumentos `gm_*`** con variaciones `.n()` + `loadSoundfont()` para archivos `.sf2`), explorables por familia en **LIB → SOUNDFONTS (GM)**, disponibles en el autocompletado de CodeMirror 6 y en la IA, y cacheados automáticamente offline vía Workbox `CacheFirst` tras su primera reproducción.
 - **Workspace en Sistema de Ficheros Local (`src/workspace/workspaceManager.ts`):**
   - Abre cualquier carpeta local con **File System Access API** (`showDirectoryPicker`), guarda el *handle* en Dexie para reconexión en 1 clic, indexa automáticamente `samples/`, `presets/`, `midi-profiles/`, `plugins/dsp/` y `plugins/visuals/`, inicializa la estructura con plugins de ejemplo y soporta recarga en caliente (`↻ RESCAN` + `FileSystemObserver` progresivo).
   - Fallback universal (`<input webkitdirectory>` + exportación del workspace en `.zip`) para Firefox y Safari.
@@ -166,7 +167,7 @@ strudel-ai/
 
 Este proyecto se apoya directamente en el trabajo extraordinario de la comunidad open-source de *live coding* y audio web:
 
-- **[Strudel](https://strudel.cc/)** (`@strudel/core`, `@strudel/mini`, `@strudel/tonal`, `@strudel/transpiler`, `@strudel/webaudio`) — creado por **Felix Roos** y la comunidad de contribuidores de Strudel (`AGPL-3.0-or-later`).
+- **[Strudel](https://strudel.cc/)** (`@strudel/core`, `@strudel/mini`, `@strudel/tonal`, `@strudel/transpiler`, `@strudel/webaudio`, `@strudel/soundfonts`) — creado por **Felix Roos** y la comunidad de contribuidores de Strudel (`AGPL-3.0-or-later`).
 - **[Superdough](https://codeberg.org/uzu/strudel)** — motor de síntesis Web Audio, FM multi-operador y sampling de Strudel (`AGPL-3.0-or-later`).
 - **[TidalCycles](https://tidalcycles.org/)** — lenguaje original de patrones algorítmicos creado por **Alex McLean** y colaboradores.
 - **[CodeMirror 6](https://codemirror.net/)** — motor de edición de código creado por **Marijn Haverbeke** (`MIT`).

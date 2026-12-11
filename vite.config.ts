@@ -30,6 +30,22 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,json,wav,ogg,mp3}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/felixroos\.github\.io\/webaudiofontdata\/sound\/.*\.js$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'strudel-soundfonts-v1',
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
     }),
   ],
@@ -43,6 +59,11 @@ export default defineConfig({
               name: 'vendor-codemirror',
               test: /node_modules[\\/](?:@codemirror|@lezer|style-mod|w3c-keyname|crelt)/,
               priority: 30,
+            },
+            {
+              name: 'vendor-soundfonts',
+              test: /node_modules[\\/](?:@strudel[\\/]soundfonts|sfumato|soundfont2)/,
+              priority: 28,
             },
             {
               name: 'vendor-audio',

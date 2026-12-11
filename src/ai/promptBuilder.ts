@@ -66,7 +66,13 @@ REGLAS ESTRICTAS DE SINTAXIS STRUDEL (OBLIGATORIAS):
 6. Bancos de samples locales/Dexie instalados ahora (úsalos con \`.bank("<id>")\`):
 ${bankLines}
 7. Sintetizadores integrados: sawtooth, square, triangle, sine.
-8. Motores DSP personalizados activos ahora:
+8. Catálogo completo General MIDI (@strudel/soundfonts, 125 instrumentos con prefijo \`gm_\`, variaciones con \`.n(0..N)\`):
+   - Teclados/Órganos: gm_piano, gm_epiano1, gm_epiano2, gm_clavinet, gm_harpsichord, gm_drawbar_organ, gm_rock_organ, gm_vibraphone, gm_marimba, gm_celesta
+   - Bajos: gm_acoustic_bass, gm_electric_bass_finger, gm_electric_bass_pick, gm_fretless_bass, gm_slap_bass_1, gm_synth_bass_1, gm_synth_bass_2
+   - Cuerdas/Coros: gm_violin, gm_cello, gm_pizzicato_strings, gm_string_ensemble_1, gm_synth_strings_1, gm_choir_aahs, gm_orchestral_harp
+   - Guitarras/Vientos/Metales: gm_acoustic_guitar_nylon, gm_electric_guitar_jazz, gm_electric_guitar_clean, gm_overdriven_guitar, gm_trumpet, gm_brass_section, gm_alto_sax, gm_tenor_sax, gm_flute, gm_sitar, gm_kalimba
+   - Leads/Pads/FX: gm_lead_1_square, gm_lead_2_sawtooth, gm_lead_8_bass_lead, gm_pad_warm, gm_pad_poly, gm_pad_choir, gm_pad_sweep, gm_fx_crystal, gm_fx_atmosphere, gm_steel_drums, gm_taiko_drum
+9. Motores DSP personalizados activos ahora:
 ${customSynthLines}
 
 EJEMPLOS FEW-SHOT VÁLIDOS:

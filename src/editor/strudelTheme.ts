@@ -2,6 +2,9 @@ import { EditorView } from '@codemirror/view';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { autocompletion, type Completion, type CompletionContext } from '@codemirror/autocomplete';
 import { tags } from '@lezer/highlight';
+import { registeredSoundfonts } from '../audio/soundfontsBridge.ts';
+import { sampleBankManager } from '../storage/sampleBankManager.ts';
+import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 
 export const strudelThemeExtension = EditorView.theme(
   {
@@ -118,6 +121,8 @@ const STRUDEL_COMPLETIONS: Completion[] = [
   { label: 'degradeBy', type: 'method', info: '.degradeBy(0.25)' },
   { label: 'sometimesBy', type: 'method', info: '.sometimesBy(0.25, x => x.fast(2))' },
   { label: 'off', type: 'method', info: '.off(0.125, x => x.gain(0.5))' },
+  { label: 'loadSoundfont', type: 'function', info: 'Carga un archivo SoundFont2 (.sf2) externo' },
+  { label: 'soundfont', type: 'method', info: '.soundfont(sf, presetIndex)' },
   // Registered Synths & Banks
   { label: 'acid303', type: 'constant', info: 'Motor DSP 303 integrado' },
   { label: 'core909', type: 'constant', info: 'Banco offline 909 en Dexie' },
@@ -139,9 +144,54 @@ const STRUDEL_COMPLETIONS: Completion[] = [
 function strudelCompletionSource(context: CompletionContext) {
   const word = context.matchBefore(/[\w$]+/);
   if (!word || (word.from === word.to && !context.explicit)) return null;
+
+  const dynamicOptions: Completion[] = [...STRUDEL_COMPLETIONS];
+  const seen = new Set(dynamicOptions.map((c) => c.label));
+
+  for (const sf of registeredSoundfonts.value) {
+    if (seen.has(sf.name)) continue;
+    seen.add(sf.name);
+    dynamicOptions.push({
+      label: sf.name,
+      type: 'constant',
+      info: `SoundFont GM: ${sf.label} (${sf.variations} variaciones via .n())`,
+    });
+  }
+
+  for (const bank of sampleBankManager.banks.value) {
+    if (seen.has(bank.id)) continue;
+    seen.add(bank.id);
+    dynamicOptions.push({
+      label: bank.id,
+      type: 'constant',
+      info: `Banco Dexie (${bank.sounds.slice(0, 6).join(', ')})`,
+    });
+  }
+
+  for (const synth of pluginRegistry.getActiveDspSynthSummaries()) {
+    if (!seen.has(synth.soundName)) {
+      seen.add(synth.soundName);
+      dynamicOptions.push({
+        label: synth.soundName,
+        type: 'constant',
+        info: `Plugin DSP activo: ${synth.name}`,
+      });
+    }
+    for (const p of synth.params) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        dynamicOptions.push({
+          label: p.id,
+          type: 'method',
+          info: `Parámetro DSP (${synth.soundName}): ${p.label}`,
+        });
+      }
+    }
+  }
+
   return {
     from: word.from,
-    options: STRUDEL_COMPLETIONS,
+    options: dynamicOptions,
     validFor: /^[\w$]*$/,
   };
 }

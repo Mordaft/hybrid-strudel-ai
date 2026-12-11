@@ -3,11 +3,18 @@ import { getStorageStats, requestPersistentStorage } from '../storage/db.ts';
 import { CORE_OFFLINE_BANK_ID } from '../storage/audioBufferCache.ts';
 import { sampleBankManager, type SampleImportProgress } from '../storage/sampleBankManager.ts';
 import { previewDexieSound } from '../audio/sampleBridge.ts';
+import {
+  ensureSoundfontsRegistered,
+  previewSoundfont,
+  registeredSoundfonts,
+  SOUNDFONT_FAMILY_LABELS,
+  type SoundfontFamily,
+} from '../audio/soundfontsBridge.ts';
 import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 import { EXAMPLE_PLUGIN_TEMPLATES } from '../plugins/examplePlugins.ts';
 import { workspaceManager } from '../workspace/workspaceManager.ts';
 
-export type StudioLibraryTab = 'samples' | 'workspace' | 'plugins';
+export type StudioLibraryTab = 'samples' | 'soundfonts' | 'workspace' | 'plugins';
 
 export interface StudioLibraryCallbacks {
   getCode: () => string;
@@ -56,8 +63,9 @@ export function mountStudioLibraryDialog(
         </form>
       </header>
 
-      <div class="flex items-center gap-1.5 px-4 py-2 border-b border-chassis-700 bg-chassis-950/70 font-mono text-[11px]" role="tablist" aria-label="Secciones de la librería">
+      <div class="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-chassis-700 bg-chassis-950/70 font-mono text-[11px]" role="tablist" aria-label="Secciones de la librería">
         <button type="button" role="tab" data-lib-tab="samples" class="hw-btn px-3 py-1 rounded">SAMPLES (DEXIE)</button>
+        <button type="button" role="tab" data-lib-tab="soundfonts" class="hw-btn px-3 py-1 rounded">SOUNDFONTS (GM · 125)</button>
         <button type="button" role="tab" data-lib-tab="workspace" class="hw-btn px-3 py-1 rounded">WORKSPACE LOCAL</button>
         <button type="button" role="tab" data-lib-tab="plugins" class="hw-btn px-3 py-1 rounded">PLUGINS (ZERO-BUILD)</button>
       </div>
@@ -124,6 +132,42 @@ export function mountStudioLibraryDialog(
             <h2 class="font-mono text-[11px] uppercase tracking-wider text-slate-300">Bancos Instalados en Dexie</h2>
             <div data-banks-list class="space-y-2"></div>
           </div>
+        </section>
+
+        <!-- TAB 1B: SOUNDFONTS (GENERAL MIDI — @strudel/soundfonts) -->
+        <section data-lib-panel="soundfonts" class="hidden space-y-3">
+          <div class="hw-bezel rounded-lg p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-mono text-[11px] uppercase tracking-wider text-cyan-300 font-bold">
+                  Catálogo General MIDI (@strudel/soundfonts)
+                </h2>
+                <p class="text-[10px] text-slate-400">
+                  Los 125 instrumentos <code>gm_*</code> se cargan bajo demanda y se cachean automáticamente en la PWA (CacheFirst) para uso offline tras su primera reproducción.
+                </p>
+              </div>
+              <span data-sf-count class="font-mono text-[10px] px-2 py-0.5 rounded bg-chassis-900 border border-chassis-700 text-emerald-300 shrink-0">
+                125 INSTRUMENTOS
+              </span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="soundfont-search"
+                name="soundfont-search"
+                data-sf-search
+                type="search"
+                aria-label="Buscar instrumento SoundFont GM"
+                class="hw-bezel flex-1 rounded px-2.5 py-1.5 font-mono text-xs text-cyan-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                placeholder="Buscar instrumento (ej. piano, epiano, bass, strings, sax, pad, lead, sitar)..."
+              />
+            </div>
+
+            <div data-sf-families class="flex flex-wrap gap-1 font-mono text-[10px]"></div>
+            <div data-sf-status role="status" aria-live="polite" class="hidden font-mono text-[10px] text-cyan-200"></div>
+          </div>
+
+          <div data-sf-grid class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
         </section>
 
         <!-- TAB 2: WORKSPACE LOCAL -->
@@ -479,6 +523,132 @@ export function mountStudioLibraryDialog(
       handleLocalFiles(e.dataTransfer.files);
     }
   });
+
+  // --- TAB 1B: SOUNDFONTS (GM) ---
+  const sfSearchInput = dialog.querySelector<HTMLInputElement>('[data-sf-search]')!;
+  const sfFamiliesEl = dialog.querySelector<HTMLElement>('[data-sf-families]')!;
+  const sfGridEl = dialog.querySelector<HTMLElement>('[data-sf-grid]')!;
+  const sfCountEl = dialog.querySelector<HTMLElement>('[data-sf-count]')!;
+  const sfStatusEl = dialog.querySelector<HTMLElement>('[data-sf-status]')!;
+  let selectedSfFamily: 'all' | SoundfontFamily = 'all';
+
+  const sfFamilyButtons: Array<{ id: 'all' | SoundfontFamily; btn: HTMLButtonElement }> = [];
+  const familyOptions: Array<{ id: 'all' | SoundfontFamily; label: string }> = [
+    { id: 'all', label: 'TODOS' },
+    ...(Object.entries(SOUNDFONT_FAMILY_LABELS) as Array<[SoundfontFamily, string]>).map(
+      ([id, label]) => ({ id, label }),
+    ),
+  ];
+
+  const renderSoundfontFamilyButtons = () => {
+    for (const item of sfFamilyButtons) {
+      const active = item.id === selectedSfFamily;
+      item.btn.className = active
+        ? 'hw-btn px-2 py-0.5 rounded border-cyan-400 bg-cyan-500/20 text-cyan-200 font-bold'
+        : 'hw-btn px-2 py-0.5 rounded text-slate-400 hover:text-slate-200';
+    }
+  };
+
+  for (const fam of familyOptions) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = fam.label;
+    btn.addEventListener('click', () => {
+      selectedSfFamily = fam.id;
+      renderSoundfontFamilyButtons();
+      renderSoundfontsGrid();
+    });
+    sfFamilyButtons.push({ id: fam.id, btn });
+    sfFamiliesEl.appendChild(btn);
+  }
+  renderSoundfontFamilyButtons();
+
+  const renderSoundfontsGrid = () => {
+    const all = registeredSoundfonts.value.length
+      ? registeredSoundfonts.value
+      : ensureSoundfontsRegistered();
+    const query = sfSearchInput.value.trim().toLowerCase();
+
+    const filtered = all.filter((entry) => {
+      if (selectedSfFamily !== 'all' && entry.family !== selectedSfFamily) return false;
+      if (query && !entry.name.includes(query) && !entry.label.toLowerCase().includes(query)) {
+        return false;
+      }
+      return true;
+    });
+
+    sfCountEl.textContent = `${filtered.length} / ${all.length} INSTRUMENTOS`;
+    sfGridEl.replaceChildren();
+
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'col-span-full font-mono text-[11px] text-slate-500 py-4 text-center';
+      empty.textContent = 'Ningún instrumento SoundFont coincide con el filtro.';
+      sfGridEl.appendChild(empty);
+      return;
+    }
+
+    for (const sf of filtered) {
+      const card = document.createElement('div');
+      card.className =
+        'p-2 rounded-lg bg-chassis-950/80 border border-chassis-700 flex items-center justify-between gap-2 font-mono text-[10px]';
+
+      const info = document.createElement('div');
+      info.className = 'min-w-0';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'text-cyan-200 font-bold truncate';
+      nameEl.textContent = sf.name;
+
+      const subEl = document.createElement('div');
+      subEl.className = 'text-[9px] text-slate-400 truncate';
+      subEl.textContent = `${sf.label} · ${sf.variations} var (.n)`;
+      info.append(nameEl, subEl);
+
+      const acts = document.createElement('div');
+      acts.className = 'flex items-center gap-1 shrink-0';
+
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'hw-btn px-1.5 py-0.5 rounded text-amber-300';
+      playBtn.textContent = '▶';
+      playBtn.title = `Preescuchar y cachear offline ${sf.name}`;
+      playBtn.addEventListener('click', () => {
+        sfStatusEl.classList.remove('hidden');
+        sfStatusEl.textContent = `Cargando y preescuchando ${sf.name}...`;
+        const previewNote = sf.family === 'bass' ? 'f2' : 'f3';
+        void previewSoundfont(sf.name, previewNote)
+          .then(() => {
+            sfStatusEl.textContent = `Preescucha OK: ${sf.name} (cacheado en PWA para uso offline).`;
+          })
+          .catch((err) => {
+            sfStatusEl.textContent = `No se pudo descargar ${sf.name} (verifica conexión para la primera descarga): ${err instanceof Error ? err.message : String(err)}`;
+          });
+      });
+
+      const useBtn = document.createElement('button');
+      useBtn.type = 'button';
+      useBtn.className = 'hw-btn px-1.5 py-0.5 rounded text-emerald-300';
+      useBtn.textContent = 'USAR';
+      useBtn.addEventListener('click', () => {
+        const stemLabel = `$${sf.name.replace(/^gm_/, '').split('_')[0] || 'gm'}`;
+        const pattern =
+          sf.family === 'bass'
+            ? `note("f2 ~ ab2 [c3 eb3]")`
+            : `n("0 2 4 7").scale("${appStore.key.value}")`;
+        const snippet = `${stemLabel}: ${pattern}\n  .s("${sf.name}")\n  .room(k7)\n  .gain(0.65)`;
+        callbacks.onInsertSnippet(snippet, stemLabel);
+        callbacks.onStatusNotice(`Pista creada con SoundFont GM "${sf.name}".`);
+        dialog.close();
+      });
+
+      acts.append(playBtn, useBtn);
+      card.append(info, acts);
+      sfGridEl.appendChild(card);
+    }
+  };
+
+  sfSearchInput.addEventListener('input', () => renderSoundfontsGrid());
 
   // --- TAB 2: WORKSPACE LOCAL ---
   const wsTitleEl = dialog.querySelector<HTMLElement>('[data-ws-title]')!;
@@ -861,15 +1031,18 @@ export function mountStudioLibraryDialog(
   };
 
   sampleBankManager.banks.subscribe(() => renderBanksList(), true);
+  registeredSoundfonts.subscribe(() => renderSoundfontsGrid(), true);
   workspaceManager.state.subscribe(() => renderWorkspaceUi(), true);
   pluginRegistry.plugins.subscribe(() => renderPluginsList(), true);
 
   return {
     open(tab?: StudioLibraryTab) {
       if (tab) setActiveTab(tab);
+      ensureSoundfontsRegistered();
       void refreshStorageStats();
       void sampleBankManager.refresh();
       void pluginRegistry.emitSnapshot();
+      renderSoundfontsGrid();
       renderWorkspaceUi();
       if (!dialog.open) {
         dialog.showModal();

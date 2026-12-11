@@ -10,7 +10,7 @@ export interface TransportBarCallbacks {
   onPlay: () => void;
   onStop: () => void;
   onPause: () => void;
-  onOpenLibrary: (tab?: 'samples' | 'workspace' | 'plugins') => void;
+  onOpenLibrary: (tab?: 'samples' | 'soundfonts' | 'workspace' | 'plugins') => void;
   onOpenMidi: () => void;
   onOpenProjectsRec: () => void;
   onToggleRec: () => void;

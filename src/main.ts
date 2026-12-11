@@ -4,6 +4,7 @@ import './styles/layout.css';
 import { appStore } from './state/appStore.ts';
 import { controlBus, type KnobId } from './state/controlBus.ts';
 import { strudelEngine } from './audio/strudelEngine.ts';
+import { ensureSoundfontsRegistered } from './audio/soundfontsBridge.ts';
 import { orbitMixer } from './audio/orbitMixer.ts';
 import { inspectStemBindings, parseStems } from './editor/stemParser.ts';
 import {
@@ -43,6 +44,7 @@ function bootstrap(): void {
   const root = document.getElementById('app');
   if (!root) return;
 
+  ensureSoundfontsRegistered();
   void ensureCoreOfflineSamplePack().then(() => sampleBankManager.refresh());
   void pluginRegistry.restoreFromDexie();
   void workspaceManager.checkSavedHandleOnBoot();

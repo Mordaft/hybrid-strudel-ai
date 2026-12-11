@@ -2,6 +2,7 @@ import * as strudelCore from '@strudel/core';
 import * as strudelMini from '@strudel/mini';
 import * as strudelTonal from '@strudel/tonal';
 import * as strudelWebaudio from '@strudel/webaudio';
+import { loadSoundfont, setSoundfontUrl } from '@strudel/soundfonts';
 import {
   evalScope,
   ref,
@@ -21,6 +22,7 @@ import { ensureCoreOfflineSamplePack } from '../storage/audioBufferCache.ts';
 import { sampleBankManager } from '../storage/sampleBankManager.ts';
 import { mountAllDexieBanks } from './sampleBridge.ts';
 import { registerBuiltinDspSynths } from './builtinSynths.ts';
+import { ensureSoundfontsRegistered } from './soundfontsBridge.ts';
 import { pluginRegistry } from '../plugins/pluginRegistry.ts';
 import { createFmMatrixControlScope } from '../tft/fmState.ts';
 import { evaluatePatternStepMask16 } from '../tft/stepSequencer.ts';
@@ -39,6 +41,7 @@ export class StrudelAudioEngine {
       strudelMini,
       strudelTonal,
       strudelWebaudio,
+      { loadSoundfont, setSoundfontUrl },
       this.createControlBridgeScope(),
     );
     this.scopeReady = true;
@@ -78,6 +81,7 @@ export class StrudelAudioEngine {
 
     registerSynthSounds();
     registerBuiltinDspSynths();
+    ensureSoundfontsRegistered();
 
     await ensureCoreOfflineSamplePack();
     await sampleBankManager.refresh();

@@ -141,3 +141,17 @@ declare module 'superdough' {
     setKey(key: string, val: unknown): void;
   };
 }
+
+declare module '@strudel/soundfonts' {
+  export function registerSoundfonts(): void;
+  export function setSoundfontUrl(url: string): void;
+  export function loadSoundfont(url: string): Promise<unknown>;
+  export function getFontBufferSource(
+    fontName: string,
+    value: Record<string, unknown>,
+    ac: AudioContext,
+  ): Promise<AudioBufferSourceNode>;
+  export const soundfontList: {
+    instruments: string[];
+  };
+}
